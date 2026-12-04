@@ -3,11 +3,18 @@ import dotenv from "dotenv";
 import pool from "../lib/db.js";
 dotenv.config({ path: "../.env" });
 import express from "express";
+import fs from "node:fs";
+import swaggerUi from "swagger-ui-express";
+import YAML from "yaml";
+
 const app = express();
 const PORT = process.env.PORT || 3002;
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
 
 app.use(express.json());
+
+const spec = YAML.parse( fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 
 app.get("/health", (req, res) => {
     res.status(200).json({

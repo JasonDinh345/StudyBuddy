@@ -19,5 +19,8 @@
     },
     "directories": {
         "lib": "lib"
+    },
+    "devDependencies": {
+        "@redocly/cli": "^2.87.0"
     }
 }
