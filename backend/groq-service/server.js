@@ -19,6 +19,12 @@ function requireApiKey(req, res, next) {
 
     next();
 }
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "Groq Service"
+    });
+});
 app.post("/generate-flashcards", requireApiKey, async (req, res) => {
     const { notes } = req.body;
 

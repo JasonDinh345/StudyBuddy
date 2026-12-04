@@ -1,0 +1,234 @@
+openapi: 3.0.3
+
+info:
+  title: Study Buddy Groq Service API
+  version: 1.0.0
+  description: API for generating study flashcards using the Groq AI Service
+
+servers:
+  - url: http://localhost:3001
+    description: Local Groq Service
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Health
+    description: Service health checks
+  - name: Flashcards
+    description: AI flashcards generation 
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getGroqHealth
+      summary: Check Groq Service health
+      description: Returns the current status of the Groq Service
+      security: []
+      responses:
+        '200':
+          description: The service is running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                service: Groq Service
+  /generate-flashcards:
+    post:
+      tags: [Flashcards]
+      operationId: generateFlashcards
+      summary: Generate flashcards from study notes
+      description: Sends the notes to Groq and returns the parsed JSON the model produced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateFlashcardsRequest'
+            example: 
+              notes: Operating systems manage hardware and software resources.
+      responses:
+        '200':
+          description: Flashcards generated. Returns the JSON produced by Groq.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroqFlashcardResult'
+              examples:
+                array:
+                  summary: Bare array
+                  value:
+                    - question: What is an operating system?
+                      answer: Software that manages computer hardware and resources.
+                wrapped:
+                  summary: Object wrapping the array
+                  value:
+                    flashcards:
+                      - question: What is an operating system?
+                        answer: Software that manages computer hardware and resources.
+        '400':
+          description: notes is missing, not a string, or blank.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageError'
+              example:
+                message: Invalid Input
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: GROQ_API_KEY is not set, or generation or JSON parsing failed
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MessageError'
+                  - $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                missingKey:
+                  summary: Missing API key
+                  value:
+                    message: Missing GROQ_API_KEY environment variable
+                parseFailure:
+                  summary: Model returned invalid JSON
+                  value:
+                    error: Unexpected token ' in JSON at position 0
+        '502':
+          $ref: '#/components/responses/GroqFailed'
+  /low-mastery/{deckID}:
+    post: 
+      tags: [Flashcards]
+      operationId: generateLowMasteryFlashcards
+      summary: Generate flashcards for deck's weak cards
+      description: Reads the deck's flashcards with mastery_score < -2 and asks Groq for additional study cards.
+      parameters:
+        - name: deckID
+          in: path
+          required: true
+          description: ID of the deck to read weak FlashcardS from
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Additional flashcards generated. Returns the JSON produced by Groq.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroqFlashcardResult'
+              example:
+                - question: What is process scheduling
+                  answer: The operating system's method of selecting processes for execution.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: A database, generation, or JSON parsing error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: connect ECONNREFUSED 127.0.0.1:3306
+        '502':
+          $ref: '#/components/responses/GroqFailed'
+components:
+  securitySchemes: 
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Shared secret required by protected internal routes.
+  responses:
+    Unauthorized: 
+      description: The x-api-key header is missing or wrong.
+      content:
+        application/json: 
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example: 
+            error: Missing or invalid x-api-key header
+    GroqFailed:
+      description: The Groq API answered with an error status.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GroqError'
+          example:
+            error: Groq API request failed.
+            groqStatus: 429
+            details:
+              error:
+                message: Rate limit reached.
+  schemas:
+    HealthResponse:
+      type: object 
+      required: [status, service]
+      properties: 
+        status:
+          type: string
+          example: ok
+        service:
+          type: string 
+          example: Groq Service
+    GenerateFlashcardsRequest:
+      type: object
+      required: [notes]
+      properties:
+        notes:
+          type: string
+          minLength: 1
+          description: study notes to generate flashcards.
+    Flashcard:
+      type: object
+      required: [question, answer]
+      properties: 
+        question:
+          type: string
+        answer:
+          type: string
+    GroqFlashcardResult:
+      description: The parsed JSON produced by Groq. Either a bare array of cards or an object that wraps the array.
+      oneOf:
+        - type: array
+          items:
+            $ref: '#/components/schemas/Flashcard'
+        - type: object
+          required: [flashcards]
+          properties:
+            flashcards:
+              type: array
+              items:
+                $ref: '#/components/schemas/Flashcard'
+    MessageError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    GroqError:
+      type: object
+      required: [error, groqStatus]
+      properties:
+        error:
+          type: string
+        groqStatus:
+          type: integer
+          description: HTTP status returned by Groq.
+        details:
+          type: object
+          additionalProperties: true
+          description: Raw error returned by Groq
+
+                  
+
+
+

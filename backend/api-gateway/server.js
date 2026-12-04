@@ -5,6 +5,12 @@ dotenv.config({ path: "../.env" });
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.get("/api/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "API Gateway"
+    });
+});
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
 const SERVICES = {
     groq: process.env.GROG_URL || "http://localhost:3001",

@@ -9,6 +9,13 @@ const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
 
 app.use(express.json());
 
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "Decks Service"
+    });
+});
+
 function requireApiKey(req, res, next) {
     if (req.header("x-api-key") !== SERVICE_API_KEY) {
         return res
