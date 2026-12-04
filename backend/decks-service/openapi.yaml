@@ -1,0 +1,248 @@
+openapi: 3.0.3
+
+info:
+  title: Study Buddy Deck Service API
+  version: 1.0.0
+  description: Internal API for storing study decks and flashcards.
+
+servers:
+  - url: http://localhost:3002
+    description: Local Decks Service
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Health
+    description: Service health checks
+  - name: Decks
+    description: Deck and flashcard storage
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getDecksHealth
+      summary: Check decks service health
+      description: Returns the current status of the Decks Service.
+      security: []
+      responses:
+        '200':
+          description: The service is running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                service: Decks Service
+  /add:
+    post:
+      tags: [Decks]
+      operationId: addDeck
+      summary: Add a deck with its flashcards
+      description:
+      requestBody:
+        required:
+        content:
+          application/json:
+            schema:
+              $ref:
+            example:
+              title:
+              deck:
+                - question:
+                  answer:
+      responses:
+        '201':
+          description:
+          content:
+            application/json:
+              schema:
+                $ref:
+              example:
+                message:
+                insertedCount:
+        '400':
+          description:
+          content:
+            application/json:
+              schema:
+                $ref:
+              example:
+                message:
+        '401':
+          $ref:
+        '500':
+          $ref:
+  /:
+    get:
+      tags:
+      operationId:
+      summary:
+      description:
+      parameters:
+        - name:
+          in:
+          required:
+          description:
+          schema:
+            type:
+          example:
+      responses:
+        '200':
+          description:
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type:
+                    items:
+                      $ref:
+                  - ref:
+              examples:
+                all:
+                  summary:
+                  value:
+                    - deck_id:
+                      user_id:
+                      title:
+                      created_at:
+                one:
+                  summary:
+                  value:
+                    deck_id:
+                    user_id:
+                    title:
+                    created_at:
+        '401':
+          $ref:
+        '500':
+          $ref:
+  /{id}:
+    delete:
+      tags:
+      operationId:
+      summary:
+      description:
+      security:
+      parameters:
+        - name:
+          in:
+          required:
+          description:
+          schema:
+            type:
+          example:
+      responses:
+        '202':
+          description:
+          content:
+            application/json:
+              schema:
+                $ref:
+              example:
+                message:
+        '500':
+          $ref:
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type:
+      in:
+      name:
+      description:
+  responses:
+    Unauthorized:
+      description:
+      content:
+        application/json:
+          schema:
+            $ref:
+          example:
+            error:
+    InternalError:
+      description:
+      content:
+        application/json:
+          schema:
+            $ref:
+          example:
+            error:
+  schemas:
+    HealthResponse:
+      type:
+      required:
+      properties:
+        status:
+          type:
+          example:
+        service:
+          type:
+          example:
+    addRequest:
+      type:
+      required:
+      properties:
+        title:
+          type:
+          description:
+        deck:
+          type:
+          minItems:
+          description:
+          items:
+            $ref:
+      Flashcard:
+        type:
+        required:
+        properties:
+          question:
+            type:
+          answer:
+            type:
+      AddDeckResponse:
+        type:
+        required:
+        properties:
+          message:
+            type:
+            description:
+      MessageResponse:
+        type:
+        required:
+        properties:
+          message:
+            type:
+      Deck:
+        type:
+        required:
+        properties:
+          deck_id:
+            type:
+          user_id:
+            type:
+          title:
+            type:
+          created_at:
+            type:
+            format:
+      MessageError:
+        type:
+        required:
+        properties:
+          message:
+            type:
+      ErrorResponse:
+        type:
+        required:
+        properties:
+          error:
+            type:
+
+
+
+
+
+
+    
