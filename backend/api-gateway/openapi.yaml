@@ -1,0 +1,323 @@
+openapi: 3.0.3
+
+info:
+  title: Study Buddy API Gateway
+  version: 1.0.0
+  description: |
+    The public entry point of Study Buddy. It forwards each request to the internal groq service 
+    or decks service and relays the service's status code and JSON body.The gateway adds the internal 
+    x-api-key itself so callers never send a key.
+  license:
+    name: ISC
+    url: http://opensource.org/licenses/ISC
+
+servers:
+  - url: http://localhost:3000
+    description: Local API Service
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Health
+    description: Service health checks
+  - name: AI
+    description: Flashcard generation with groq
+  - name: Decks
+    description: Create, read, update and delete decks
+  - name: Cards
+    description: Flashcards and their mastery scores
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getGateWayHealth
+      summary: Check gatewayhealth
+      description: Returns the current status of the API Gateway.
+      security: []
+      responses:
+        '200':
+          description: The gateway is running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                service: API Gateway 
+  /api/groq/generate-flashcards:
+    post:
+      tags: [AI]
+      operationId: generateFlashcards
+      summary: Generate flashcards from study notes
+      description: Returns generated cards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateFlashcardsRequest'
+            example:
+              notes: Operating systems manage hardware and software resources.
+      responses:
+        '200':
+          description: Flashcards generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateFlashcardsResponse'
+              examples:
+                live:
+                  summary: Live groq response
+                  value:
+                  cards:
+                    - question: What is an operating system?
+                      answer: Software that manages computer hardware and resources.
+                  toolsUsed: []
+                  aiGenerated: true
+                mock:
+                  summary: Mock mode response
+                  value:
+                    cards:
+                      - question: '[Mock] What does an API Gateway return when a microservice is stopped?'
+                        answer: 502 Bad Gateway
+                      - question: '[Mock] Why must microservices avoid sharing a database?
+                        answer: Each service owns its wown data so services stay loosely coupled and communicate only through APIs.
+                    toolsUsed: []
+                    aiGenerated: true
+                    mock: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/groq/low-mastery/{deckId}:
+    post:
+      tags: [AI]
+      operationId: generateLowMasteryFlashcards
+      summary: Generate remedial flashcards for a deck
+      description: Runs the AI remedialagent for the decks low mastery cards.
+      parameters:
+        - name: deckId
+          in: path
+          required: true
+          description: Id of the deck.
+          schema:
+            type: string
+            maxLength: 100
+          example: deck-os
+      responses:
+        '200':
+          description: Theresult of the remedial agent run.
+          content:
+            application/json:
+              schema:
+                $ref: '#components/schemas/RemedialResponse'
+              example:
+                cards:
+                  - question: What is a deadlock?
+                    answer: Processes wait on each other forever, so no one can continue.
+                toolsUsed: [get_low_mastery_cards]
+                aiGenerated: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/decks:
+    get:
+      tags: [Decks]
+      operationId: listDecks
+      summary: List decks with their cards
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          description: Only return decks owned by this user.
+          schema:
+            type: string
+          example: user_demo_1
+      responses:
+        '200':
+          description: The matching decks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeckListResponse'
+              example:
+                decks:
+                  - id: deck-os
+                    userId: user_demo_1
+                    titel: OS Basics
+                    isStarter: true
+                    cards:
+                      - id: os-2
+                        deckId: deck-os
+                        userId: user_demo_1
+                        question: What is a deadlock?
+                        answer: Processes wait on each other forever, so no one can continue.
+                        mastery_score: -2
+        '500':
+          $ref: '#components/responses/InternalError'
+        '502':
+          $ref: '#components/responses/BadGateway'
+    post:
+      tags: [Decks]
+      operationId: createDeck
+      summary: Create a deck with optional cards
+      description: |
+        userId defaults to user_demo_1, entries in cards without a no-empty question and answer are skipped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDeckRequest'
+            example:
+              title: Networking Basics
+              cards:
+                - question: What do DNS do?
+                  answer: Translates domain names to IP addresses.
+      responses:
+        '201':
+          description: Deck created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+              example:
+                id: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
+                userId: user_demo_1
+                title: Networking Basics
+                isStarter: false
+                cards:
+                  - id: 0b9f8e7d-6c5b-4a39-8271-605f4e3d2c1b
+                    deckId: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
+                    userId: user_demo_1
+                    question: What do DNS do?
+                    answer: Translates domain names to IP addresses.
+                    mastery_score: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/decks/restore-starter:
+    post:
+      tags: [Decks]
+      operationId:
+      summary:
+      description:
+      responses:
+        '200':
+          description:
+          content:
+            application/json:
+              schema:
+                $ref:
+              examples:
+                restored:
+                  summary:
+                  value:
+                    message:
+                    restoredCount:
+                    decks:
+                nothing:
+                  summary:
+                  value:
+                    message:
+                    restoredCount:
+                    decks:
+        '500':
+          $ref:
+        '502':
+          $ref:
+  /api/decks/{deckId}:
+    parameters:
+    get:
+      tags: [Decks]
+      operationId:
+      summary:
+      responses:
+        '200':
+          description:
+          content:
+            application/json:
+              schema:
+                $ref:
+              examples:
+                id:
+                userId:
+                title:
+                isStarter:
+                cards:
+                  - id:
+                    deckId:
+                    userId:
+                    question:
+                    answer:
+                    mastery_score:
+        '404':
+          $ref:
+        '500':
+          $ref:
+        '502':
+          $ref:
+    put:
+      tags: [Decks]
+      operationId:
+      summary:
+      description:
+      requestBody:
+        required:
+        content:
+          application/json:
+            schema:
+              $ref:
+            example:
+              title:
+      response:
+        '200':
+          description:
+          content:
+            application/json:
+              schema:
+                $ref:
+              example:
+                id:
+                userId:
+                title:
+                isStarter:
+                cards:
+        '400':
+          $ref:
+        '404':
+          $ref:
+        '500':
+          $ref:
+        '502':
+          $ref:
+    delete:
+      tags: [Decks]
+      operationId:
+      summary:
+      responses:
+        '204':
+          description:
+        '404':
+          $ref:
+        '500':
+          $ref:
+        '502':
+          $ref:
+  /api/decks/{deckId}/cards:
+  /api/cards/low-mastery:
+  /api/cards/{cardId}:
+  components:

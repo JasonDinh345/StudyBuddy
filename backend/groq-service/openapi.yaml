@@ -4,6 +4,9 @@ info:
   title: Study Buddy Groq Service API
   version: 1.0.0
   description: API for generating study flashcards using the Groq AI Service
+  license:
+    name: ISC
+    url: http://opensource.org/license/ISC
 
 servers:
   - url: http://localhost:3001
@@ -41,7 +44,9 @@ paths:
       tags: [Flashcards]
       operationId: generateFlashcards
       summary: Generate flashcards from study notes
-      description: Sends the notes to Groq and returns the parsed JSON the model produced.
+      description: |
+        Validates the notes, then either returns the fixed mock cards or 
+        asks Groq for flashcards and returns the cards that pass validation.
       requestBody:
         required: true
         content:
@@ -52,116 +57,130 @@ paths:
               notes: Operating systems manage hardware and software resources.
       responses:
         '200':
-          description: Flashcards generated. Returns the JSON produced by Groq.
+          description: Flashcards generated. 
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GroqFlashcardResult'
+                $ref: '#/components/schemas/GenerateFlashcardsResponse'
               examples:
-                array:
-                  summary: Bare array
+                live:
+                  summary: live Groq response
                   value:
-                    - question: What is an operating system?
-                      answer: Software that manages computer hardware and resources.
-                wrapped:
-                  summary: Object wrapping the array
-                  value:
-                    flashcards:
+                    cards:
                       - question: What is an operating system?
                         answer: Software that manages computer hardware and resources.
+                    toolsUsed: []
+                    aiGenerated: true
+                mock: 
+                  summary: Mock mode response (AI_MODE=mock)
+                  value:
+                    cards:
+                      - question: '[Mock] What does an API Gateway return when a microservice is stopped?'
+                        answer: 502 Bad Gateway.
+                      - question: '[Mock] why must microservices avoid sharing a database? '
+                        answer: Each service owns its own data so services stay loosely coupled and communicate only through APIs.
+                    toolsUsed: []
+                    aiGenerated: true 
+                    mock: true
+
         '400':
-          description: notes is missing, not a string, or blank.
+          description: notes is missing, not a string, longer than 8000 characters, or blank.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageError'
-              example:
-                message: Invalid Input
+                $ref: '#/components/schemas/Error'
+              examples:
+                missing:
+                  summary: Missing or blank notes
+                  value: 
+                    error: Notes input is required.
+                tooLong:
+                  summary: Notes over 8000 characters
+                  value:
+                    error: Notes must be 8000 characters or fewer.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
-          description: GROQ_API_KEY is not set, or generation or JSON parsing failed
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: GROQ_API_KEY is not configured, or the AI returned no valid flashcards.
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/MessageError'
-                  - $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
               examples:
-                missingKey:
-                  summary: Missing API key
+                notConfigured:
+                  summary: Missing GROQ_API_KEY.
                   value:
-                    message: Missing GROQ_API_KEY environment variable
-                parseFailure:
-                  summary: Model returned invalid JSON
+                    error: AI service is not configured (missing GROQ_API_KEY)
+                malformed:
+                  summary: Unusable AI output
                   value:
-                    error: Unexpected token ' in JSON at position 0
-        '502':
-          $ref: '#/components/responses/GroqFailed'
+                    error: AI service returned malformed flashcard data.
   /low-mastery/{deckID}:
     post: 
       tags: [Flashcards]
       operationId: generateLowMasteryFlashcards
       summary: Generate flashcards for deck's weak cards
-      description: Reads the deck's flashcards with mastery_score < -2 and asks Groq for additional study cards.
+      description: Reads the deck's flashcards with low mastery and asks Groq for additional study cards.
       parameters:
         - name: deckID
           in: path
           required: true
-          description: ID of the deck to read weak FlashcardS from
+          description: ID of the deck.
           schema:
-            type: integer
-          example: 1
+            type: string
+            maxLength: 100
+          example: deck-os
       responses:
         '200':
-          description: Additional flashcards generated. Returns the JSON produced by Groq.
+          description: The result of the remedial agent run.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GroqFlashcardResult'
+                $ref: '#/components/schemas/RemedialResponse'
               example:
-                - question: What is process scheduling
-                  answer: The operating system's method of selecting processes for execution.
+                cards: 
+                  - question: What is process scheduling?
+                    answer: The operating system's method of selecting processes for execution.
+                toolsUsed: [get_low_mastery_cards]
+                aiGenerated: true
+        '400':
+          description: deckID is blank or longer than 100 characters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Valid deckID parameter is required.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
-          description: A database, generation, or JSON parsing error occurred.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error: connect ECONNREFUSED 127.0.0.1:3306
-        '502':
-          $ref: '#/components/responses/GroqFailed'
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes: 
     ApiKeyAuth:
       type: apiKey
       in: header
       name: x-api-key
-      description: Shared secret required by protected internal routes.
+      description: Shared secret required by the routes of this service.
   responses:
     Unauthorized: 
       description: The x-api-key header is missing or wrong.
       content:
         application/json: 
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: '#/components/schemas/Error'
           example: 
-            error: Missing or invalid x-api-key header
-    GroqFailed:
-      description: The Groq API answered with an error status.
+            error: Missing or invalid x-api-key header.
+    InternalError:
+      description: Generation failed.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/GroqError'
+            $ref: '#/components/schemas/Error'
           example:
-            error: Groq API request failed.
-            groqStatus: 429
-            details:
-              error:
-                message: Rate limit reached.
+            error: Internal Server Error during AI generation.
   schemas:
     HealthResponse:
       type: object 
@@ -173,6 +192,13 @@ components:
         service:
           type: string 
           example: Groq Service
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: readable error message
     GenerateFlashcardsRequest:
       type: object
       required: [notes]
@@ -180,6 +206,7 @@ components:
         notes:
           type: string
           minLength: 1
+          maxLength: 8000
           description: study notes to generate flashcards.
     Flashcard:
       type: object
@@ -189,46 +216,37 @@ components:
           type: string
         answer:
           type: string
-    GroqFlashcardResult:
-      description: The parsed JSON produced by Groq. Either a bare array of cards or an object that wraps the array.
-      oneOf:
-        - type: array
+    GenerateFlashcardsResponse:
+      type: object
+      description: AI response schema for flashcard generation.
+      required: [cards, toolsUsed, aiGenerated]
+      properties:
+        cards:
+          type: array
           items:
             $ref: '#/components/schemas/Flashcard'
-        - type: object
-          required: [flashcards]
-          properties:
-            flashcards:
-              type: array
-              items:
-                $ref: '#/components/schemas/Flashcard'
-    MessageError:
+        toolsUsed:
+          type: array
+          items: 
+            type: string
+          description: Empty for this route
+        aiGenerated:
+          type: boolean
+        mock:
+          type: boolean
+          description: Present and true only in mock.
+    RemedialResponse:
       type: object
-      required: [message]
+      description: Result of the remedial agent. Cards and toolsUsed are the expected fields.
       properties:
-        message:
-          type: string
-    ErrorResponse:
-      type: object
-      required: [error]
-      properties:
-        error:
-          type: string
-    GroqError:
-      type: object
-      required: [error, groqStatus]
-      properties:
-        error:
-          type: string
-        groqStatus:
-          type: integer
-          description: HTTP status returned by Groq.
-        details:
-          type: object
-          additionalProperties: true
-          description: Raw error returned by Groq
-
-                  
-
-
-
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Flashcard'
+        toolsUsed:
+          type: array
+          items: 
+            type: string
+        aiGenerated: 
+          type: boolean
+      additionalProperties: true

@@ -1,8 +1,8 @@
 import dotenv from "dotenv";
-
-import pool from "../lib/db.js";
-dotenv.config({ path: "../.env" });
 import express from "express";
+dotenv.config();
+dotenv.config({ path: "../.env" });
+
 import fs from "node:fs";
 import swaggerUi from "swagger-ui-express";
 import YAML from "yaml";
@@ -10,10 +10,18 @@ import YAML from "yaml";
 const app = express();
 const PORT = process.env.PORT || 3001;
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
-
+const DECKS_URL = process.env.DECKS_URL || "http://localhost:3002";
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+const MAX_STEPS = 5;
+const GROQ_TIMEOUT_MS = 15000;
+const SERVICE_TIMEOUT_MS = 8000;
+const MAX_NOTES_LENGTH = 8000;
+// Exclusive upper bound (< -1 selects mastery_score <= -2, ignoring a single -1 miss)
+const LOW_MASTERY_THRESHOLD = -1;
 app.use(express.json());
 
-const spec = YAML.parse( fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+const spec = YAML.parse(fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 
 function requireApiKey(req, res, next) {
@@ -22,204 +30,128 @@ function requireApiKey(req, res, next) {
             .status(401)
             .json({ error: "Missing or invalid x-api-key header." });
     }
-
     next();
 }
-app.get("/health", (req, res) => {
-    res.status(200).json({
-        status: "ok",
+app.get("/health", (req, res) => 
+    res.json({
+        status: ok,
         service: "Groq Service"
-    });
-});
+    })
+);
 app.post("/generate-flashcards", requireApiKey, async (req, res) => {
-    const { notes } = req.body;
-
-    // Validate input
+    const { notes } = req.body || {};
     if (!notes || typeof notes !== "string" || !notes.trim()) {
-        return res.status(400).json({ message: "Invalid Input" });
+        return res.status(400).json({ error: "Notes input is required." });
     }
-
+    if (notes.trim().length > MAX_NOTES_LENGTH) {
+        return res.status(400).json({
+            error: `Notes must be ${MAX_NOTES_LENGTH} characters or fewer.`,
+        });
+    }
+    if (process.env.AI_MODE === "mock") {
+        return res.status(200).json({
+            cards: [
+                {
+                    question:
+                        "[Mock] What does an API Gateway return when a microservice is stopped?",
+                    answer: "502 Bad Gateway.",
+                },
+                {
+                    question:
+                        "[Mock] Why must microservices avoid sharing a database?",
+                    answer:
+                        "Each service owns its own data so services stay loosely coupled and communicate only through APIs.",
+                },
+            ],
+            toolsUsed: [],
+            aiGenerated: true,
+            mock: true,
+        });
+    }
     if (!process.env.GROQ_API_KEY) {
-        return res.status(500).json({
-            message: "Missing GROQ_API_KEY environment variable."
+        return res.status(503).json({
+            error: "AI service is not configured (missing GROQ_API_KEY).",
         });
     }
 
     try {
         const prompt = `
-                    You are helping a student study by creating flashcards.
+You are helping a student study by creating flashcards.
+Read the following notes and generate useful flashcards covering the important concepts, definitions, and details.
 
-                    Read the following notes and generate useful flashcards
-                    that cover the important concepts, definitions, and details.
+Notes:
+${notes.trim()}
 
-                    Notes:
-                    ${notes.trim()}
+Return ONLY valid JSON in this exact format:
+{
+  "cards": [
+    {
+      "question": "A clear question about the notes",
+      "answer": "A concise, accurate answer"
+    }
+  ]
+}
+Only use information supported by the notes.
+`;
 
-                    Return ONLY valid JSON in this exact format:
-
-                    [
-                        {
-                            "question": "A question about the notes",
-                            "answer": "The correct answer"
-                        }
-                    ]
-
-                    Generate enough flashcards to cover the important information.
-                    Make questions clear and answers concise.
-                    Only use information supported by the notes.
-                    `;
-
-        const groqResponse = await fetch(
-            "https://api.groq.com/openai/v1/chat/completions",
-            {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-                    "Content-Type": "application/json"
+        const groqData = await callGroqChat({
+            model: GROQ_MODEL,
+            messages: [
+                {
+                    role: "system",
+                    content:
+                        "You are a helpful teaching assistant that creates accurate study flashcards.",
                 },
-                body: JSON.stringify({
-                    model: process.env.GROQ_MODEL,
-                    messages: [
-                        {
-                            role: "system",
-                            content:
-                                "You are a helpful teaching assistant that creates accurate study flashcards."
-                        },
-                        {
-                            role: "user",
-                            content: prompt
-                        }
-                    ],
-                    temperature: 0.2,
-                    max_completion_tokens: 2000,
-                    response_format: {
-                        type: "json_object"
-                    }
-                })
-            }
-        );
+                {
+                    role: "user",
+                    content: prompt,
+                },
+            ],
+            temperature: 0.2,
+            max_completion_tokens: 2000,
+            response_format: { type: "json_object" },
+        });
 
-        const groqData = await groqResponse.json();
-
-        // Handle Groq API errors
-        if (!groqResponse.ok) {
-            console.error(groqData);
-
-            return res.status(502).json({
-                error: "Groq API request failed.",
-                groqStatus: groqResponse.status,
-                details: groqData
+        const text = groqData.choices?.[0]?.message?.content?.trim() || "";
+        const validCards = extractAndValidateCards(text);
+        if (!validCards || validCards.length === 0) {
+            return res.status(503).json({
+                error: "AI service returned malformed flashcard data.",
             });
         }
 
-        const text = groqData.choices?.[0]?.message?.content?.trim() || "";
-
-        // Parse generated JSON
-        const parsed = JSON.parse(text);
-
-        // Send flashcards
-        res.status(200).json(parsed);
+        return res.status(200).json({
+            cards: validCards,
+            toolsUsed: [],
+            aiGenerated: true,
+        });
     } catch (err) {
-        console.error(err);
-
-        return res.status(500).json({
-            error: err.message || "Internal Server Error during AI generation."
+        console.error("POST /generate-flashcards error:", err);
+        return res.status(err.status || 500).json({
+            error: err.message || "Internal Server Error during AI generation.",
         });
     }
 });
-
+// Agentic remedial drill endpoint using Groq tool calling
 app.post("/low-mastery/:deckID", requireApiKey, async (req, res) => {
     const { deckID } = req.params;
-
-    if (!deckID) {
-        return res.status(401).json({ message: "Invalid Request" });
+    if (!deckID || !deckID.trim() || deckID.length > 100) {
+        return res.status(400).json({ error: "Valid deckID parameter is required." });
     }
+
     try {
-        const [lowMasteryCards] = await pool.execute(
-            `SELECT f.* FROM flashcards f 
-                JOIN decks d ON f.deck_id = d.deck_id 
-                WHERE d.deck_id = ? 
-                AND f.mastery_score <  -2`,
-            [deckID]
-        );
-        const prompt = `
-                    You are helping a student study by creating flashcards.
-
-                    The student is struggling with these flashcards an need more assistance on them.
-
-                    Flashcards:
-                    ${JSON.stringify(lowMasteryCards)}
-
-                    Return ONLY valid JSON in this exact format:
-
-                    [
-                        {
-                            "question": "A question about the notes",
-                            "answer": "The correct answer"
-                        }
-                    ]
-
-                    Generate enough flashcards to help the student understand these flash cards better.
-                    Make questions clear and answers concise.
-                    `;
-
-        const groqResponse = await fetch(
-            "https://api.groq.com/openai/v1/chat/completions",
-            {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    model: process.env.GROQ_MODEL,
-                    messages: [
-                        {
-                            role: "system",
-                            content:
-                                "You are a helpful teaching assistant that creates accurate study flashcards."
-                        },
-                        {
-                            role: "user",
-                            content: prompt
-                        }
-                    ],
-                    temperature: 0.2,
-                    max_completion_tokens: 2000,
-                    response_format: {
-                        type: "json_object"
-                    }
-                })
-            }
-        );
-
-        const groqData = await groqResponse.json();
-
-        // Handle Groq API errors
-        if (!groqResponse.ok) {
-            console.error(groqData);
-
-            return res.status(502).json({
-                error: "Groq API request failed.",
-                groqStatus: groqResponse.status,
-                details: groqData
-            });
-        }
-
-        const text = groqData.choices?.[0]?.message?.content?.trim() || "";
-
-        // Parse generated JSON
-        const parsed = JSON.parse(text);
-
-        // Send flashcards
-        res.status(200).json(parsed);
+        const result = await runRemedialAgent(deckID.trim());
+        return res.status(200).json(result);
     } catch (err) {
-        console.error(err);
-
-        return res.status(500).json({
-            error: err.message || "Internal Server Error during AI generation."
+        console.error("POST /low-mastery/:deckID error:", err);
+        return res.status(err.status || 500).json({
+            error: err.message || "Internal Server Error during remedial AI run.",
         });
     }
+});
+
+app.use((req, res) => {
+    res.status(404).json({ error: `No route for ${req.method} ${req.path}.` });
 });
 
 app.listen(PORT, () => {

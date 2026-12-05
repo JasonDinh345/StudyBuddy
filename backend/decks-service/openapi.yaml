@@ -4,6 +4,9 @@ info:
   title: Study Buddy Deck Service API
   version: 1.0.0
   description: Internal API for storing study decks and flashcards.
+  license:
+    name: ISC
+    url: http://opensource.org/licenses/ISC
 
 servers:
   - url: http://localhost:3002
@@ -17,6 +20,8 @@ tags:
     description: Service health checks
   - name: Decks
     description: Deck and flashcard storage
+  - name: Cards
+    description: Flashcards and their mastery scores
 
 paths:
   /health:
@@ -36,213 +41,533 @@ paths:
               example:
                 status: ok
                 service: Decks Service
-  /add:
+  /decks:
+    get:
+      tags: [Decks]
+      operationId: listDecks
+      summary: List decks with their cards
+      parameters:
+        - name: userId
+          in: query
+          required: false 
+          description: Only return decks owned by this user.
+          schema:
+            type: string
+          example: user_demo_1
+      responses:
+        '200':
+          description: The matching decks, each with its cards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeckListResponse'
+              example:
+                decks:
+                  - id: deck-os
+                    userId: user_demo_1
+                    title: OS Basics
+                    isStarter: true
+                    cards:
+                      - id: os-2
+                        deckId: deck-os
+                        userId: user_demo_1
+                        question: What is a deadlock?
+                        answer: Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        mastery_score: -2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
     post:
       tags: [Decks]
-      operationId: addDeck
-      summary: Add a deck with its flashcards
-      description:
-      requestBody:
-        required:
+      operationId: createDeck
+      summary: Create a deck with optional cards
+      description: |
+        userId defaults to user_demo_1. 
+        Entries in cards that lack a nonempty question or answer are skipped.
+        A mastery score outside of -5 to 5 is clamped.
+      requestBody: 
+        required: true
         content:
           application/json:
             schema:
-              $ref:
+              $ref: '#/components/schemas/CreateDeckRequest'
             example:
-              title:
-              deck:
-                - question:
-                  answer:
+              title: Networking Basics
+              cards: 
+                - question: What does DNS do?
+                  answer: Translates domain names to IP addresses.
       responses:
         '201':
-          description:
+          description: Deck created.
           content:
             application/json:
               schema:
-                $ref:
+                $ref: '#/components/schemas/Deck'
               example:
-                message:
-                insertedCount:
+                id: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
+                userId: user_demo_1
+                title: Networking Basics
+                isStarter: false
+                cards:
+                  - id: 0b9f8e7d-6c5b-4a39-8271-605f4e3d2c1b
+                    deckId: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
+                    userId: user_demo_1
+                    question: What does DNS do?
+                    answer: Translates domain names to IP addresses.
+                    mastery_score: 0
         '400':
-          description:
-          content:
-            application/json:
-              schema:
-                $ref:
-              example:
-                message:
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref:
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          $ref:
-  /:
-    get:
-      tags:
-      operationId:
-      summary:
-      description:
-      parameters:
-        - name:
-          in:
-          required:
-          description:
-          schema:
-            type:
-          example:
+          $ref: '#/components/responses/InternalError'
+  /decks/restore-starter:
+    post:
+      tags: [Decks]
+      operationId: restoreStarterDecks
+      summary: Restore deleted starter decks
+      description: |
+        Restores any of the starter decks that were deleted, with their cards 
+        reset to mastery 0. Decks that still exist are left untouched.
       responses:
         '200':
-          description:
+          description: Result of the restore, including every deck afterwards.
           content:
             application/json:
               schema:
-                oneOf:
-                  - type:
-                    items:
-                      $ref:
-                  - ref:
+                $ref: '#/components/schemas/RestoreStarterResponse'
               examples:
-                all:
-                  summary:
+                restored:
+                  summary: One starter deck had been deleted
                   value:
-                    - deck_id:
-                      user_id:
-                      title:
-                      created_at:
-                one:
-                  summary:
+                    message: Restored OS Basis.
+                    restoredCount: 1
+                    decks: []
+                nothing:
+                  summary: Nothing to restore
                   value:
-                    deck_id:
-                    user_id:
-                    title:
-                    created_at:
+                    message: Nothing to restore, all starter decks already present.
+                    restoredCount: 0
+                    decks: []
         '401':
-          $ref:
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          $ref:
-  /{id}:
-    delete:
-      tags:
-      operationId:
-      summary:
-      description:
-      security:
-      parameters:
-        - name:
-          in:
-          required:
-          description:
-          schema:
-            type:
-          example:
+          $ref: '#/components/responses/InternalError'
+  /decks/{deckId}:
+    parameters:
+      - $ref: '#/components/parameters/DeckId'
+    get:
+      tags: [Decks]
+      operationId: getDeck
+      summary: Get one deck with its cards
       responses:
-        '202':
-          description:
+        '200':
+          description: The deck
           content:
             application/json:
               schema:
-                $ref:
+                $ref: '#/components/schemas/Deck'
               example:
-                message:
+                id: deck-os
+                userId: user_demo_1
+                title: OS Basics
+                isStarter: true
+                cards:
+                  - id: os-1
+                    deckId: deck-os
+                    userId: user_demo_1
+                    question: What is proc. in OS?
+                    answer: Program execution, having its own mem space & sys resources
+                    mastery_score: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref:
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Decks]
+      operationId: renameDeck
+      summary: Rename a deck
+      description: '400 is returned when title is blank or the body is not valid JSON.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameDeckRequest'
+            example:
+              title: Operating Systems
+      responses:
+        '200':
+          description: The updated deck.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+              example:
+                id: deck-os
+                userId: user_demo_1
+                title: Operating Systems
+                isStarter: true
+                cards: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Decks]
+      operationId: deleteDeck
+      summary: Delete a deck and its flashcards
+      responses:
+        '204':
+          description: Deck deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /decks/{deckId}/cards:
+    post:
+      tags: [Cards]
+      operationId: addCard
+      summary: Add a flashcard tp deck
+      description: |
+        mastery_score defaults to 0 and 400 is returned when question or answer is missing or blank,
+        or body is not valid JSON.
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCardRequest'
+            example:
+              question: What is a process?
+              answer: A program execution.
+      responses:
+        '201':
+          description: Flshcard added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+              example:
+                id: 3f2e1d0c-9b8a-4766-8554-433221100ffe
+                deckId: deck-os
+                userId: user_demo_1
+                question: What is a process?
+                answer: A program execution.
+                mastery_score: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /cards/low-mastery:
+    get:
+      tags: [Cards]
+      operationId: getLowMasteryCards 
+      summary: List cards below a mastery threshold
+      description: |
+        Returns cards whose mastery_score is strictly below threshold,
+        weakest first. 400 response returned when threshold is not a number.
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          description: Only cards owned by this user.
+          schema:
+            type: string
+          example: user_demo_1
+        - name: deckId
+          in: query
+          required: false
+          description: Only cards in this deck.
+          schema:
+            type: string
+          example: deck-os
+        - name: threshold
+          in: query
+          required: false
+          description: Exclusive upper bound for mastery_score.
+          schema:
+            type: number
+            default: 0
+          example: 1
+      responses:
+        '200':
+          description: Matching cards sorted by ascending mastery score.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LowMasteryResponse'
+              example: 
+                cards:
+                  - id: os-2
+                    deckId: deck-os
+                    userId: user_demo_1
+                    question: What is a deadlock?
+                    answer: Situation where 2 + competing actions are waiting for the other to finish, causing infinite waiting.
+                    mastery_score: -2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /cards/{cardId}:
+    patch:
+      tags: [Cards]
+      operationId: updateCardMastery
+      summary: Change a card's mastery score
+      description: |
+        Send either delta (added to current score) or mastery_score (the new score).
+        if both are sent mastery wins.
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          description: ID of the flashcard.
+          schema:
+            type: string
+          example: os-2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMasteryRequest'
+            examples:
+              delta:
+                summary: Answered correctly
+                value:
+                  delta: 1
+              explicit:
+                summary: Set an exact score
+                value:
+                  mastery_score: -3
+      responses:
+        '200':
+          description: The updated flashcard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+              example:
+                id: os-2
+                deckId: deck-os
+                userId: user_demo_1
+                question: What is a deadlock?
+                answer: Situation where 2 + competing actions are waiting for the other to finish, causing infinite waiting.
+                mastery_score: -1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'  
 components:
   securitySchemes:
     ApiKeyAuth:
-      type:
-      in:
-      name:
-      description:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Shared secrete required by every route of this service.
+  parameters:
+    DeckId: 
+      name: deckId
+      in: path
+      required: true
+      description: ID of the deck.
+      schema:
+        type: string
+      example: deck-os
   responses:
+    BadRequest:
+      description: A field is missing or invalid, or the body is not valid JSON.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Deck titlee is required and must be a non-empty string.
     Unauthorized:
-      description:
+      description: The x-api-key header is missing or wrong.
       content:
         application/json:
           schema:
-            $ref:
+            $ref: '#/components/schemas/Error'
+          example: 
+            error: Missing or invalid x-api-key
+    NotFound:
+      description: No deck or flashcard has the given id
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
           example:
-            error:
+            error: Deck 'deck-xyz' was not found
     InternalError:
-      description:
+      description: The data file could not be read or written.
       content:
         application/json:
           schema:
-            $ref:
+            $ref: '#/components/schemas/Error'
           example:
-            error:
+            error: Failed to load decks.
   schemas:
     HealthResponse:
-      type:
-      required:
+      type: object
+      required: [status, service]
       properties:
         status:
-          type:
-          example:
+          type: string
+          example: ok
         service:
-          type:
-          example:
-    addRequest:
-      type:
-      required:
+          type: string
+          example: Decks Service
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human readable error message.
+    Flashcard:
+      type: object
+      required: [id, deckId, userId, question, answer, mastery_score]
+      properties:
+        id:
+          type: string
+        deckId:
+          type: string
+        userId:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        mastery_score:
+          type: number
+          minimum: -5
+          maximum: 5
+          description: Recall proficiency, weakest(-5) to strongest (5).
+    Deck:
+      type: object
+      required: [id, userId, title, isStarter, cards]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        title:
+          type: string
+        isStarter:
+          type: boolean
+          description: True for the built in starter decks.
+        cards:
+          type: array
+          items: 
+            $ref: '#/components/schemas/Flashcard'
+    DeckListResponse:
+      type: object
+      required: [decks]
+      properties:
+        decks: 
+          type: array
+          items: 
+            $ref: '#/components/schemas/Deck'
+    RestoreStarterResponse:
+      type: object
+      required: [message, restoredCount, decks]
+      properties:
+        message:
+          type: string
+        restoredCount:
+          type: integer
+          description: Number of starter decks that were restored.
+        decks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deck'
+    LowMasteryResponse:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Flashcard'
+    CardInput:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          minLength: 1
+        mastery_score:
+          type: number
+          description: Optioanl starting score (default is 0).
+    CreateDeckRequest: 
+      type: object
+      required: [title]
       properties:
         title:
-          type:
-          description:
-        deck:
-          type:
-          minItems:
-          description:
+          type: string
+          minLength: 1
+        userId:
+          type: string
+          default: user_demo_1
+        cards:
+          type: array
           items:
-            $ref:
-      Flashcard:
-        type:
-        required:
-        properties:
-          question:
-            type:
-          answer:
-            type:
-      AddDeckResponse:
-        type:
-        required:
-        properties:
-          message:
-            type:
-            description:
-      MessageResponse:
-        type:
-        required:
-        properties:
-          message:
-            type:
-      Deck:
-        type:
-        required:
-        properties:
-          deck_id:
-            type:
-          user_id:
-            type:
-          title:
-            type:
-          created_at:
-            type:
-            format:
-      MessageError:
-        type:
-        required:
-        properties:
-          message:
-            type:
-      ErrorResponse:
-        type:
-        required:
-        properties:
-          error:
-            type:
-
-
-
-
-
-
-    
+            $ref: '#/components/schemas/CardInput'
+    RenameDeckRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+    AddCardRequest:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          minLength: 1
+        mastery_score:
+          type: number
+          description: OPtional starting score (default is 0).
+    UpdateMasteryRequest:
+      type: object
+      description: Provide at least one of delta or mastery_score.
+      anyOf:
+        - required: [delta]
+        - required: [mastery_score]
+      properties:
+        delta:
+          type: number
+          description: Amount to add to the current score.
+        mastery_score:
+          type: number
+          description: Exact score to set.
