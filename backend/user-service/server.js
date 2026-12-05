@@ -2,8 +2,14 @@ import dotenv from "dotenv";
 import express from "express";
 import { findOrCreateGoogleUser } from "./db";
 import session from "express-session";
+import fs from "node:fs";
+import swaggerUi from "swagger-ui-express";
+import YAML from "yaml";
 dotenv.config();
 dotenv.config({ path: "../.env" });
+
+const spec = YAML.parse(fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 
 const app = express();
 const PORT = process.env.PORT || 3003;

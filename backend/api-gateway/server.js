@@ -1,6 +1,9 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import fs from "node:fs";
+import swaggerUi from "swagger-ui-express";
+import YAML from "yaml";
 
 // check for a .env file in api-gateway first; if missing, use shared backend/.env
 dotenv.config();
@@ -8,6 +11,8 @@ dotenv.config({ path: "../.env" });
 const app = express();
 app.use(cors());
 app.use(express.json());
+const spec = YAML.parse(fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
 const SERVICES = {
     groq: process.env.GROQ_URL || "http://localhost:3001",
@@ -53,12 +58,7 @@ async function forward(res, serviceName, targetPath, options = {}) {
         });
     }
 }
-app.get("/api/health", (req, res) => {
-    res.status(200).json({
-        status: "ok",
-        service: "API Gateway"
-    });
-});
+
 // Aggregated health check across all downstream services
 app.get("/api/health", async (req, res) => {
     const services = {};

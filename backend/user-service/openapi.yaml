@@ -1,0 +1,222 @@
+openapi: 3.0.3
+
+info:
+  title: Study Buddy User Service
+  version: 1.0.0
+  description: |
+    Service that signs users in with Google OAuth 2.0 and keeps the
+    session. It runs on port 3003 and is called through the API Gateway.
+  
+
+servers:
+  - url: http://localhost:3003
+    description: Local user-service
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Health
+    description: Service status
+  - name: Auth
+    description: Google sign-in and session
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getUserServiceHealth
+      summary: Service health check
+      security: []
+      responses:
+        '200':
+          description: The service is running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                service: user-service
+                port: 3003
+  /login:
+    get:
+      tags: [Auth]
+      operationId: login
+      summary: Start Google sign-in
+      description: |
+        Redirects to Google's for login.
+      responses:
+        '302':
+          description: Redirect to Google.
+          headers:
+            Location:
+              description: Google OAuth authorization URL.
+              schema:
+                type: string
+                format: uri
+              example: https://accounts.google.com/o/oauth2/v2/auth?response_type=code&scope=openid%20email%20profile
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: callback
+      summary: Finish Google sign in
+      description: |
+        Exchanges the authorization code for a Google access token, reads the
+        Google profile, finds or creates the user, starts a new session and stores userId in it.
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: Authorization code issued by Google.
+          schema:
+            type: string
+          example: 4/0AbC123
+      responses:
+        '302':
+          description: Redirect to the home page or the login page.
+          headers:
+            Location:
+              description: Page to show next.
+              schema:
+                type: string
+            Set-Cookie:
+              description: Session cookie connect.sid is set on success.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me:
+    get:
+      tags: [Auth]
+      operationId: me
+      summary: Get the signedin user
+      description: Reads userId from the session identified by the connect.sid cookie.
+      security:
+        - ApiKeyAuth: []
+          SessionCookie: []
+      responses:
+        '200':
+          description: A user is signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+              example:
+                authenticated: true
+                userId: 12
+        '401':
+          description: The API key is missing or wrong, or no user is signed in.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/NotAuthenticated'
+              examples:
+                badKey:
+                  summary: Missing or wrong API key
+                  value:
+                    error: Missing or invalid x-api-key header.
+                notSignedIn:
+                  summary: No signedin user
+                  value:
+                    authenticated: false
+  /logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Sign out
+      description: Destroys the session and clears connect.s.
+      security:
+        - ApiKeyAuth: []
+          SessionCookie: []
+      responses:
+        '200':
+          description: Session destroyed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Logged out successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: The session could not be destroyed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Logout failed
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Internal service key.
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: connect.sid
+      description: Session cookie set after Google signin.
+  responses:
+    Unauthorized:
+      description: The x-api-key header is missing or wrong.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Missing or invalid x-api-key header.
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Readable error message.
+    HealthResponse:
+      type: object
+      required: [status, service, port]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: user-service
+        port:
+          type: integer
+          example: 3003
+    AuthStatus:
+      type: object
+      required: [authenticated, userId]
+      properties:
+        authenticated:
+          type: boolean
+          enum: [true]
+        userId:
+          description: ID of the signedin user.
+          oneOf:
+            - type: string
+            - type: integer
+    NotAuthenticated:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated:
+          type: boolean
+          enum: [false]
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string

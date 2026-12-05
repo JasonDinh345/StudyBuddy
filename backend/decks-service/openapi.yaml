@@ -4,10 +4,7 @@ info:
   title: Study Buddy Deck Service API
   version: 1.0.0
   description: Internal API for storing study decks and flashcards.
-  license:
-    name: ISC
-    url: http://opensource.org/licenses/ISC
-
+  
 servers:
   - url: http://localhost:3002
     description: Local Decks Service

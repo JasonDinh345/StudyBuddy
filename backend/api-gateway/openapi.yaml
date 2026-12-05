@@ -5,47 +5,62 @@ info:
   version: 1.0.0
   description: |
     The public entry point of Study Buddy. It forwards each request to the internal groq service 
-    or decks service and relays the service's status code and JSON body.The gateway adds the internal 
-    x-api-key itself so callers never send a key.
-  license:
-    name: ISC
-    url: http://opensource.org/licenses/ISC
-
+    or decks service and relays the service's status code and JSON body.
+  
 servers:
   - url: http://localhost:3000
     description: Local API Service
 
-security:
-  - ApiKeyAuth: []
+security: []
+  
 
 tags:
   - name: Health
-    description: Service health checks
+    description: Gateway status
   - name: AI
-    description: Flashcard generation with groq
+    description: Flashcard generation with Groq
   - name: Decks
     description: Create, read, update and delete decks
   - name: Cards
     description: Flashcards and their mastery scores
+  - name: User
+    description: Google sign-in and the current session
 
 paths:
-  /health:
+  /api/health:
     get:
       tags: [Health]
-      operationId: getGateWayHealth
-      summary: Check gatewayhealth
-      description: Returns the current status of the API Gateway.
-      security: []
+      operationId: getGatewayHealth
+      summary: Gateway and service health
+      description: |
+        Calls GET /health on the groq-service, decks-service and
+        user-service. Returns 200 when all three answer and 503 when any
+        of them is down.
       responses:
         '200':
-          description: The gateway is running.
+          description: The gateway and evry service are up.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
+                $ref: '#/components/schemas/GatewayHealth'
               example:
-                status: ok
-                service: API Gateway 
+                gateway: up
+                services:
+                  groq: up
+                  decks: up
+                  user: up
+        '503':
+          description: At least one service is down.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayHealth'
+              example:
+                gateway: up
+                services:
+                  groq: up
+                  decks: down
+                  user: down
   /api/groq/generate-flashcards:
     post:
       tags: [AI]
@@ -58,8 +73,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GenerateFlashcardsRequest'
-            example:
-              notes: Operating systems manage hardware and software resources.
       responses:
         '200':
           description: Flashcards generated.
@@ -69,67 +82,105 @@ paths:
                 $ref: '#/components/schemas/GenerateFlashcardsResponse'
               examples:
                 live:
-                  summary: Live groq response
+                  summary: Live Groq response
                   value:
-                  cards:
-                    - question: What is an operating system?
-                      answer: Software that manages computer hardware and resources.
-                  toolsUsed: []
-                  aiGenerated: true
+                    cards:
+                      - question: What is an operating system?
+                        answer: Software that manages computer hardware and resources.
+                    toolsUsed: []
+                    aiGenerated: true
                 mock:
                   summary: Mock mode response
                   value:
                     cards:
-                      - question: '[Mock] What does an API Gateway return when a microservice is stopped?'
-                        answer: 502 Bad Gateway
-                      - question: '[Mock] Why must microservices avoid sharing a database?
-                        answer: Each service owns its wown data so services stay loosely coupled and communicate only through APIs.
+                      - question: What does an API Gateway return when a microservice is stopped?
+                        answer: 502 Bad Gateway.
+                      - question: Why must microservices avoid sharing a database?
+                        answer: Each service owns its own data so services stay loosely coupled and communicate only through APIs.
                     toolsUsed: []
                     aiGenerated: true
                     mock: true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/GroqRateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
           $ref: '#/components/responses/BadGateway'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-
-  /api/groq/low-mastery/{deckId}:
+  /api/groq/low-mastery/{deckID}:
     post:
       tags: [AI]
       operationId: generateLowMasteryFlashcards
       summary: Generate remedial flashcards for a deck
-      description: Runs the AI remedialagent for the decks low mastery cards.
+      description: |
+        Runs the AI remedial agent, it reads the deck and its week cards
+        and returns 3 to 4 remedial cards.
       parameters:
-        - name: deckId
+        - name: deckID
           in: path
           required: true
-          description: Id of the deck.
+          description: ID of the deck.
           schema:
             type: string
             maxLength: 100
           example: deck-os
       responses:
         '200':
-          description: Theresult of the remedial agent run.
+          description: The result of the remedial agent run.
           content:
             application/json:
               schema:
-                $ref: '#components/schemas/RemedialResponse'
-              example:
-                cards:
-                  - question: What is a deadlock?
-                    answer: Processes wait on each other forever, so no one can continue.
-                toolsUsed: [get_low_mastery_cards]
-                aiGenerated: true
+                $ref: '#/components/schemas/RemedialResponse'
+              examples:
+                live:
+                  summary: Live Groq response
+                  value:
+                    deckId: deck-os
+                    deckTitle: OS Basics
+                    cards:
+                      - question: What condition must hold for a deadlock to occur?
+                        answer: Processes hold resources while waiting for each other, so none can continue.
+                        sourceCardId: os-2
+                    toolsUsed:
+                      - tool: getDeckDetails
+                        args:
+                          deckId: deck-os
+                      - tool: getLowMasteryCards
+                        args:
+                          deckId: deck-os
+                          threshold: -1
+                    aiGenerated: true
+                noWeakCards:
+                  summary: Deck has no weak cards
+                  value:
+                    deckId: deck-java
+                    deckTitle: Java Collections
+                    cards: []
+                    toolsUsed:
+                      - tool: getDeckDetails
+                        args:
+                          deckId: deck-java
+                      - tool: getLowMasteryCards
+                        args:
+                          deckId: deck-java
+                          threshold: -1
+                    message: No weak card at or below -2 in this deck yet!
+                    aiGenerated: true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/GroqRateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
           $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/decks:
     get:
       tags: [Decks]
@@ -145,7 +196,7 @@ paths:
           example: user_demo_1
       responses:
         '200':
-          description: The matching decks.
+          description: The matching decks, each with its cards.
           content:
             application/json:
               schema:
@@ -154,25 +205,27 @@ paths:
                 decks:
                   - id: deck-os
                     userId: user_demo_1
-                    titel: OS Basics
+                    title: OS Basics
                     isStarter: true
                     cards:
                       - id: os-2
                         deckId: deck-os
                         userId: user_demo_1
                         question: What is a deadlock?
-                        answer: Processes wait on each other forever, so no one can continue.
+                        answer: Situation when more than one competing actions are waiting for the other to finish, causing infinite wait.
                         mastery_score: -2
         '500':
-          $ref: '#components/responses/InternalError'
+          $ref: '#/components/responses/InternalError'
         '502':
-          $ref: '#components/responses/BadGateway'
+          $ref: '#/components/responses/BadGateway'
     post:
       tags: [Decks]
       operationId: createDeck
       summary: Create a deck with optional cards
       description: |
-        userId defaults to user_demo_1, entries in cards without a no-empty question and answer are skipped.
+        userId defaults to user_demo_1. Entries in cards without a
+        nonempty question and answer are skipped. 400 response is returned when
+        title is missing or blank or cards is not an array.
       requestBody:
         required: true
         content:
@@ -182,11 +235,11 @@ paths:
             example:
               title: Networking Basics
               cards:
-                - question: What do DNS do?
+                - question: What does DNS do?
                   answer: Translates domain names to IP addresses.
       responses:
         '201':
-          description: Deck created
+          description: Deck created.
           content:
             application/json:
               schema:
@@ -200,124 +253,703 @@ paths:
                   - id: 0b9f8e7d-6c5b-4a39-8271-605f4e3d2c1b
                     deckId: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
                     userId: user_demo_1
-                    question: What do DNS do?
+                    question: What does DNS do?
                     answer: Translates domain names to IP addresses.
                     mastery_score: 0
         '400':
           $ref: '#/components/responses/BadRequest'
         '500':
-          ref: '#/components/responses/InternalError'
+          $ref: '#/components/responses/InternalError'
         '502':
           $ref: '#/components/responses/BadGateway'
   /api/decks/restore-starter:
     post:
       tags: [Decks]
-      operationId:
-      summary:
-      description:
+      operationId: restoreStarterDecks
+      summary: Restore deleted starter decks
+      description: |
+        Restores any of the four starter decks that were deleted.
       responses:
         '200':
-          description:
+          description: Result of the restore.
           content:
             application/json:
               schema:
-                $ref:
+                $ref: '#/components/schemas/RestoreStarterResponse'
               examples:
                 restored:
-                  summary:
+                  summary: One starter deck had been deleted
                   value:
-                    message:
-                    restoredCount:
-                    decks:
+                    message: Restored OS Basics.
+                    restoredCount: 1
+                    decks: []
                 nothing:
-                  summary:
+                  summary: Nothing to restore
                   value:
-                    message:
-                    restoredCount:
-                    decks:
+                    message: Nothing to restore — all starter decks are already present.
+                    restoredCount: 0
+                    decks: []
         '500':
-          $ref:
+          $ref: '#/components/responses/InternalError'
         '502':
-          $ref:
+          $ref: '#/components/responses/BadGateway'
   /api/decks/{deckId}:
     parameters:
+      - $ref: '#/components/parameters/DeckId'
     get:
       tags: [Decks]
-      operationId:
-      summary:
+      operationId: getDeck
+      summary: Get one deck with its cards
       responses:
         '200':
-          description:
+          description: The deck.
           content:
             application/json:
               schema:
-                $ref:
-              examples:
-                id:
-                userId:
-                title:
-                isStarter:
+                $ref: '#/components/schemas/Deck'
+              example:
+                id: deck-os
+                userId: user_demo_1
+                title: OS Basics
+                isStarter: true
                 cards:
-                  - id:
-                    deckId:
-                    userId:
-                    question:
-                    answer:
-                    mastery_score:
+                  - id: os-1
+                    deckId: deck-os
+                    userId: user_demo_1
+                    question: What is a proc. in an OS?
+                    answer: Program in execution, having its own mem space & sys resources
+                    mastery_score: 1
         '404':
-          $ref:
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref:
+          $ref: '#/components/responses/InternalError'
         '502':
-          $ref:
+          $ref: '#/components/responses/BadGateway'
     put:
       tags: [Decks]
-      operationId:
-      summary:
-      description:
+      operationId: renameDeck
+      summary: Rename a deck
+      description: 400 is returned when the title is missing or is blank.
       requestBody:
-        required:
+        required: true
         content:
           application/json:
             schema:
-              $ref:
+              $ref: '#/components/schemas/RenameDeckRequest'
             example:
-              title:
-      response:
+              title: Operating Systems
+      responses:
         '200':
-          description:
+          description: The updated deck.
           content:
             application/json:
               schema:
-                $ref:
+                $ref: '#/components/schemas/Deck'
               example:
-                id:
-                userId:
-                title:
-                isStarter:
-                cards:
+                id: deck-os
+                userId: user_demo_1
+                title: Operating Systems
+                isStarter: true
+                cards: []
         '400':
-          $ref:
+          $ref: '#/components/responses/BadRequest'
         '404':
-          $ref:
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref:
+          $ref: '#/components/responses/InternalError'
         '502':
-          $ref:
+          $ref: '#/components/responses/BadGateway'
     delete:
       tags: [Decks]
-      operationId:
-      summary:
+      operationId: deleteDeck
+      summary: Delete a deck and its flashcards
       responses:
         '204':
-          description:
+          description: Deck deleted.
         '404':
-          $ref:
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref:
+          $ref: '#/components/responses/InternalError'
         '502':
-          $ref:
+          $ref: '#/components/responses/BadGateway'
   /api/decks/{deckId}/cards:
+    post:
+      tags: [Cards]
+      operationId: addCard
+      summary: Add a flashcard to a deck
+      description: |
+        mastery_score default is zero and is clamped to -5 - 5.
+        400 is returned when question or answer is missing or blank.
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCardRequest'
+            example:
+              question: What is a process?
+              answer: A program in execution.
+      responses:
+        '201':
+          description: Flashcard added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+              example:
+                id: 3f2e1d0c-9b8a-4766-8554-433221100ffe
+                deckId: deck-os
+                userId: user_demo_1
+                question: What is a process?
+                answer: A program in execution.
+                mastery_score: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
   /api/cards/low-mastery:
+    get:
+      tags: [Cards]
+      operationId: getLowMasteryCards
+      summary: List cards below a mastery threshold
+      description: |
+        Returns cards whose mastery_score is strictly below threshold.
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          description: Only cards owned by this user.
+          schema:
+            type: string
+          example: user_demo_1
+        - name: deckId
+          in: query
+          required: false
+          description: Only cards in this deck.
+          schema:
+            type: string
+          example: deck-os
+        - name: threshold
+          in: query
+          required: false
+          description: Exclusive upper bound for mastery_score.
+          schema:
+            type: number
+            default: 0
+          example: -1
+      responses:
+        '200':
+          description: Matching cards, sorted by ascending mastery score.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LowMasteryResponse'
+              example:
+                cards:
+                  - id: os-2
+                    deckId: deck-os
+                    userId: user_demo_1
+                    question: What is a deadlock?
+                    answer: Situation where more than one competing actions are waiting for the other to finish, causing infinite wait.
+                    mastery_score: -2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
   /api/cards/{cardId}:
-  components:
+    patch:
+      tags: [Cards]
+      operationId: updateCardMastery
+      summary: Change a card's mastery score
+      description: |
+        Send either delta or mastery_score. If both are sent mastery_score wins. The result
+        is clamped to -5 - 5. 
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          description: ID of the flashcard.
+          schema:
+            type: string
+          example: os-2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMasteryRequest'
+            examples:
+              delta:
+                summary: Answered correctly
+                value:
+                  delta: 1
+              explicit:
+                summary: Set an exact score
+                value:
+                  mastery_score: -3
+      responses:
+        '200':
+          description: The updated flashcard.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+              example:
+                id: os-2
+                deckId: deck-os
+                userId: user_demo_1
+                question: What is a deadlock?
+                answer: Situation where more than two competing actions are waiting for the other to finish, causing infinite wait.
+                mastery_score: -1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/user/login:
+    get:
+      tags: [User]
+      operationId: userLogin
+      summary: Start Google sign-in
+      description: |
+        The user-service answers with response 302 with a redirect to Google's consent
+        page, and Google later sends the browser back to /api/user/callback.
+      responses:
+        '302':
+          description: Redirect to Google's sign-in page.
+          headers:
+            Location:
+              description: Google OAuth URL.
+              schema:
+                type: string
+                format: uri
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/user/callback:
+    get:
+      tags: [User]
+      operationId: userCallback
+      summary: Finish Google sign-in
+      description: |
+        Google redirects the browser here with an authorization code. The
+        user-service exchanges it for Google profile, finds or creates the
+        user, starts a session and redirects the browser.
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: Authorization code issued by Google.
+          schema:
+            type: string
+          example: 4/0AbC123
+      responses:
+        '302':
+          description: Redirect to the home page after sign-in.
+          headers:
+            Location:
+              description: Page to show next.
+              schema:
+                type: string
+            Set-Cookie:
+              description: Session cookie set on success.
+              schema:
+                type: string
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/user/me:
+    get:
+      tags: [User]
+      operationId: getCurrentUser
+      summary: Get the signed-in user
+      description: Identifies the user from the session.
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: A user is signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+              example:
+                authenticated: true
+                userId: 12
+        '401':
+          description: No user is signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotAuthenticated'
+              example:
+                authenticated: false
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/user/logout:
+    post:
+      tags: [User]
+      operationId: userLogout
+      summary: Sign out
+      description: |
+        Destroys the session.
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: Session destroyed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Logged out successfully
+        '500':
+          description: The session could not be destroyed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Logout failed
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: connect.sid
+      description: Session cookie set by the user-service after Googl sign in.
+  parameters:
+    DeckId:
+      name: deckId
+      in: path
+      required: true
+      description: ID of the deck.
+      schema:
+        type: string
+      example: deck-os
+  responses:
+    BadRequest:
+      description: A field is missing or invalid, or the body is not valid JSON.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Deck title is required and must be a non-empty string.
+    NotFound:
+      description: No deck or flashcard has the given id.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Deck deck-123 was not found.
+    InternalError:
+      description: A service failed while handling the request.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Failed to load the decks.
+    BadGateway:
+      description: The gateway could not reach the groq-service or decks-service.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: The API Gateway could not reach the decks service.
+    GroqRateLimited:
+      description: The Groq API reported that its rate limit was exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Groq API rate limit exceeded. Please try again shortly.
+    ServiceUnavailable:
+      description: The AI service is not configured, Groq timed out or was unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Missing GROQ_API_KEY.
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Readable error message.
+    ServiceStatus:
+      type: string
+      enum: [up, down]
+    GatewayHealth:
+      type: object
+      required: [gateway, services]
+      properties:
+        gateway:
+          type: string
+          enum: [up]
+        services:
+          type: object
+          required: [groq, decks, user]
+          properties:
+            groq:
+              $ref: '#/components/schemas/ServiceStatus'
+            decks:
+              $ref: '#/components/schemas/ServiceStatus'
+            user:
+              $ref: '#/components/schemas/ServiceStatus'
+    GenerateFlashcardsRequest:
+      type: object
+      required: [notes]
+      properties:
+        notes:
+          type: string
+          minLength: 1
+          maxLength: 8000
+          description: Study notes to turn into flashcards.
+    AiCard:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+    GenerateFlashcardsResponse:
+      type: object
+      description: AI response schema for flashcard generation.
+      required: [cards, toolsUsed, aiGenerated]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiCard'
+        toolsUsed:
+          type: array
+          description: Always empty for this route.
+          items:
+            $ref: '#/components/schemas/ToolCall'
+        aiGenerated:
+          type: boolean
+        mock:
+          type: boolean
+          description: Present and true only in mock mode.
+    RemedialCard:
+      type: object
+      required: [question, answer, sourceCardId]
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+        sourceCardId:
+          type: string
+          description: ID of the week flashcard.
+    ToolCall:
+      type: object
+      description: A call the agent made to the decks-service.
+      required: [tool, args]
+      properties:
+        tool:
+          type: string
+          enum: [getDeckDetails, getLowMasteryCards]
+        args:
+          type: object
+          additionalProperties: true
+          description: Arguments the tool was called with.
+    RemedialResponse:
+      type: object
+      description: AI response schema for the remedial agent.
+      required: [deckId, deckTitle, cards, toolsUsed, aiGenerated]
+      properties:
+        deckId:
+          type: string
+        deckTitle:
+          type: string
+        cards:
+          type: array
+          description: Remedial cards or an empty array when the deck has no weak cards.
+          items:
+            $ref: '#/components/schemas/RemedialCard'
+        toolsUsed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolCall'
+        message:
+          type: string
+          description: Present only when the deck has no weak cards.
+        aiGenerated:
+          type: boolean
+        mock:
+          type: boolean
+          description: Present and true only in mock mode.
+    Flashcard:
+      type: object
+      required: [id, deckId, userId, question, answer, mastery_score]
+      properties:
+        id:
+          type: string
+        deckId:
+          type: string
+        userId:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        mastery_score:
+          type: number
+          minimum: -5
+          maximum: 5
+          description: Recall proficiency.
+    Deck:
+      type: object
+      required: [id, userId, title, isStarter, cards]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        title:
+          type: string
+        isStarter:
+          type: boolean
+          description: True for the built in starter decks.
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Flashcard'
+    DeckListResponse:
+      type: object
+      required: [decks]
+      properties:
+        decks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deck'
+    RestoreStarterResponse:
+      type: object
+      required: [message, restoredCount, decks]
+      properties:
+        message:
+          type: string
+        restoredCount:
+          type: integer
+          description: Number of starter decks that were restored.
+        decks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deck'
+    LowMasteryResponse:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Flashcard'
+    CardInput:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          minLength: 1
+        mastery_score:
+          type: number
+          description: Optional starting score.
+    CreateDeckRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        userId:
+          type: string
+          default: user_demo_1
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/CardInput'
+    RenameDeckRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+    AddCardRequest:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          minLength: 1
+        mastery_score:
+          type: number
+          description: Optional starting score.
+    UpdateMasteryRequest:
+      type: object
+      description: Provide at least one of delta or mastery_score.
+      anyOf:
+        - required: [delta]
+        - required: [mastery_score]
+      properties:
+        delta:
+          type: number
+          description: Amount to add to the current scor
+        mastery_score:
+          type: number
+          description: Exact score to set
+    AuthStatus:
+      type: object
+      required: [authenticated, userId]
+      properties:
+        authenticated:
+          type: boolean
+          enum: [true]
+        userId:
+          description: ID of the signed in user.
+          oneOf:
+            - type: string
+            - type: integer
+    NotAuthenticated:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated:
+          type: boolean
+          enum: [false]
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string

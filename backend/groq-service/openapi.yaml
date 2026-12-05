@@ -3,11 +3,8 @@ openapi: 3.0.3
 info:
   title: Study Buddy Groq Service API
   version: 1.0.0
-  description: API for generating study flashcards using the Groq AI Service
-  license:
-    name: ISC
-    url: http://opensource.org/license/ISC
-
+  description: |
+    Internal AI service that generates study flashcards with the Groq API.
 servers:
   - url: http://localhost:3001
     description: Local Groq Service
@@ -19,7 +16,7 @@ tags:
   - name: Health
     description: Service health checks
   - name: Flashcards
-    description: AI flashcards generation 
+    description: AI flashcard generation
 
 paths:
   /health:
@@ -27,64 +24,64 @@ paths:
       tags: [Health]
       operationId: getGroqHealth
       summary: Check Groq Service health
-      description: Returns the current status of the Groq Service
+      description: Returns the status, port and AI mode of the Groq Service.
       security: []
       responses:
         '200':
-          description: The service is running
+          description: The service is running.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
               example:
                 status: ok
-                service: Groq Service
+                service: groq-service
+                port: 3001
+                mode: mock
   /generate-flashcards:
     post:
       tags: [Flashcards]
       operationId: generateFlashcards
       summary: Generate flashcards from study notes
       description: |
-        Validates the notes, then either returns the fixed mock cards or 
-        asks Groq for flashcards and returns the cards that pass validation.
+        Validates notes, then either returns the fixed  cards
+        or asks Groq for flashcards and returns the cards
+        that pass validaton.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/GenerateFlashcardsRequest'
-            example: 
-              notes: Operating systems manage hardware and software resources.
       responses:
         '200':
-          description: Flashcards generated. 
+          description: Flashcards generated.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/GenerateFlashcardsResponse'
               examples:
                 live:
-                  summary: live Groq response
+                  summary: Live Groq response
                   value:
                     cards:
                       - question: What is an operating system?
                         answer: Software that manages computer hardware and resources.
                     toolsUsed: []
                     aiGenerated: true
-                mock: 
+                mock:
                   summary: Mock mode response (AI_MODE=mock)
                   value:
                     cards:
-                      - question: '[Mock] What does an API Gateway return when a microservice is stopped?'
+                      - question: What does an API Gateway return when a microservice is stopped?
                         answer: 502 Bad Gateway.
-                      - question: '[Mock] why must microservices avoid sharing a database? '
+                      - question: Why must microservices avoid sharing a database?
                         answer: Each service owns its own data so services stay loosely coupled and communicate only through APIs.
                     toolsUsed: []
-                    aiGenerated: true 
+                    aiGenerated: true
                     mock: true
-
         '400':
-          description: notes is missing, not a string, longer than 8000 characters, or blank.
+          description: notes is missing, not a string, blank, or longer than 8000 char.
           content:
             application/json:
               schema:
@@ -92,7 +89,7 @@ paths:
               examples:
                 missing:
                   summary: Missing or blank notes
-                  value: 
+                  value:
                     error: Notes input is required.
                 tooLong:
                   summary: Notes over 8000 characters
@@ -100,29 +97,41 @@ paths:
                     error: Notes must be 8000 characters or fewer.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/GroqRateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
-          description: GROQ_API_KEY is not configured, or the AI returned no valid flashcards.
+          description: GROQ_API_KEY is not configured, Groq timed out or was unavailable, or the AI returned non valid flashcards.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               examples:
                 notConfigured:
-                  summary: Missing GROQ_API_KEY.
+                  summary: Missing GROQ_API_KEY
                   value:
-                    error: AI service is not configured (missing GROQ_API_KEY)
+                    error: Missing GROQ_API_KEY
+                timeout:
+                  summary: Groq request timed out
+                  value:
+                    error: Groq AI request timed out. Please try again.
+                unavailable:
+                  summary: Groq unavailable
+                  value:
+                    error: Groq AI service is temporarily unavailable.
                 malformed:
                   summary: Unusable AI output
                   value:
                     error: AI service returned malformed flashcard data.
   /low-mastery/{deckID}:
-    post: 
+    post:
       tags: [Flashcards]
       operationId: generateLowMasteryFlashcards
-      summary: Generate flashcards for deck's weak cards
-      description: Reads the deck's flashcards with low mastery and asks Groq for additional study cards.
+      summary: Generate remedial flashcards for a deck
+      description: |
+        Reads the deck and its weak cards from the decks service and asks Groq for remedial
+        cards, each tied to a real weak card through sourceCardId.
       parameters:
         - name: deckID
           in: path
@@ -139,12 +148,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RemedialResponse'
-              example:
-                cards: 
-                  - question: What is process scheduling?
-                    answer: The operating system's method of selecting processes for execution.
-                toolsUsed: [get_low_mastery_cards]
-                aiGenerated: true
+              examples:
+                live:
+                  summary: Live Groq response
+                  value:
+                    deckId: deck-os
+                    deckTitle: OS Basics
+                    cards:
+                      - question: What condition must hold for a deadlock to occur?
+                        answer: Processes hold resources while waiting for each other, so none can continue.
+                        sourceCardId: os-2
+                    toolsUsed:
+                      - tool: getDeckDetails
+                        args:
+                          deckId: deck-os
+                      - tool: getLowMasteryCards
+                        args:
+                          deckId: deck-os
+                          threshold: -1
+                    aiGenerated: true
+                mock:
+                  summary: Mock mode response (AI_MODE=mock)
+                  value:
+                    deckId: deck-os
+                    deckTitle: OS Basics
+                    cards:
+                      - question: In your own words explain What is a deadlock?'
+                        answer: Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        sourceCardId: os-2
+                      - question: What key takeaway should you recall for "What is a deadlock?"?
+                        answer: Core fact Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        sourceCardId: os-2
+                      - question: How would you apply this concept in practice What is a deadlock?
+                        answer: Apply by remembering Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        sourceCardId: os-2
+                    toolsUsed:
+                      - tool: getDeckDetails
+                        args:
+                          deckId: deck-os
+                      - tool: getLowMasteryCards
+                        args:
+                          deckId: deck-os
+                          threshold: -1
+                    aiGenerated: true
+                    mock: true
+                noWeakCards:
+                  summary: Deck has no weak cards
+                  value:
+                    deckId: deck-java
+                    deckTitle: Java Collections
+                    cards: []
+                    toolsUsed:
+                      - tool: getDeckDetails
+                        args:
+                          deckId: deck-java
+                      - tool: getLowMasteryCards
+                        args:
+                          deckId: deck-java
+                          threshold: -1
+                    message: No weak cards at or below -2 in this deck yet!
+                    aiGenerated: true
         '400':
           description: deckID is blank or longer than 100 characters.
           content:
@@ -155,26 +218,67 @@ paths:
                 error: Valid deckID parameter is required.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The decks-service has no deck with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Deck 'deck-xyz' was not found.
+        '429':
+          $ref: '#/components/responses/GroqRateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
+        '502':
+          description: The decks service could not be reached or returned an unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Could not reach decks-service to gather flashcard data.
+        '503':
+          description: GROQ_API_KEY is not configured, Groq timed out or was unavailable, or the agent produced no valid flashcards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notConfigured:
+                  summary: Missing GROQ_API_KEY
+                  value:
+                    error: AI service is not configured.
+                noCards:
+                  summary: Unusable agent output
+                  value:
+                    error: AI Agent could not produce valid structured flashcards. Please try again.
 components:
-  securitySchemes: 
+  securitySchemes:
     ApiKeyAuth:
       type: apiKey
       in: header
       name: x-api-key
       description: Shared secret required by the routes of this service.
   responses:
-    Unauthorized: 
+    Unauthorized:
       description: The x-api-key header is missing or wrong.
       content:
-        application/json: 
+        application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example: 
+          example:
             error: Missing or invalid x-api-key header.
+    GroqRateLimited:
+      description: The Groq API reported that its rate limit was exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Groq API rate limit exceeded. Please try again shortly.
     InternalError:
-      description: Generation failed.
+      description: An unexpected error occurred during generation.
       content:
         application/json:
           schema:
@@ -183,22 +287,29 @@ components:
             error: Internal Server Error during AI generation.
   schemas:
     HealthResponse:
-      type: object 
-      required: [status, service]
-      properties: 
+      type: object
+      required: [status, service, port, mode]
+      properties:
         status:
           type: string
           example: ok
         service:
-          type: string 
-          example: Groq Service
+          type: string
+          example: groq-service
+        port:
+          type: integer
+          example: 3001
+        mode:
+          type: string
+          description: The value of AI_MODE, or live when it is not set.
+          example: mock
     Error:
       type: object
       required: [error]
       properties:
         error:
           type: string
-          description: readable error message
+          description: Readable error message.
     GenerateFlashcardsRequest:
       type: object
       required: [notes]
@@ -207,15 +318,38 @@ components:
           type: string
           minLength: 1
           maxLength: 8000
-          description: study notes to generate flashcards.
+          description: Study notes to turn into flashcards.
     Flashcard:
       type: object
       required: [question, answer]
-      properties: 
+      properties:
         question:
           type: string
         answer:
           type: string
+    RemedialCard:
+      type: object
+      required: [question, answer, sourceCardId]
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+        sourceCardId:
+          type: string
+          description: ID of the weak fashcard this drill card reinforces.
+    ToolCall:
+      type: object
+      description: A call the agent made to the decks-service.
+      required: [tool, args]
+      properties:
+        tool:
+          type: string
+          enum: [getDeckDetails, getLowMasteryCards]
+        args:
+          type: object
+          additionalProperties: true
+          description: Arguments the tool was called with.
     GenerateFlashcardsResponse:
       type: object
       description: AI response schema for flashcard generation.
@@ -227,26 +361,37 @@ components:
             $ref: '#/components/schemas/Flashcard'
         toolsUsed:
           type: array
-          items: 
-            type: string
-          description: Empty for this route
+          items:
+            $ref: '#/components/schemas/ToolCall'
+          description: Always empty for this route.
         aiGenerated:
           type: boolean
         mock:
           type: boolean
-          description: Present and true only in mock.
+          description: Present and true only in mock mode.
     RemedialResponse:
       type: object
-      description: Result of the remedial agent. Cards and toolsUsed are the expected fields.
+      description: AI response schema for the remedial agent.
+      required: [deckId, deckTitle, cards, toolsUsed, aiGenerated]
       properties:
+        deckId:
+          type: string
+        deckTitle:
+          type: string
         cards:
           type: array
+          description: remedial cards, or an empty array when the deck has no weak cards.
           items:
-            $ref: '#/components/schemas/Flashcard'
+            $ref: '#/components/schemas/RemedialCard'
         toolsUsed:
           type: array
-          items: 
-            type: string
-        aiGenerated: 
+          items:
+            $ref: '#/components/schemas/ToolCall'
+        message:
+          type: string
+          description: Present only when the deck has no weak cards.
+        aiGenerated:
           type: boolean
-      additionalProperties: true
+        mock:
+          type: boolean
+          description: Present and true only in mock mode.

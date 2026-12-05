@@ -34,12 +34,14 @@ function requireApiKey(req, res, next) {
     }
     next();
 }
-app.get("/health", (req, res) => 
+app.get("/health", (req, res) => {
     res.json({
-        status: ok,
-        service: "Deck Service"
-    })
-);
+        status: "ok",
+        service: "deck-service",
+        port: Number(PORT),
+        mode: process.env.AI_MODE || "live",
+    });
+});
 // List all decks with their cards
 app.get("/decks", requireApiKey, async (req, res) => {
     try {
