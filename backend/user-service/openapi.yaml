@@ -4,7 +4,7 @@ info:
   title: Study Buddy User Service
   version: 1.0.0
   description: |
-    Service that signs users in with Google OAuth 2.0 and keeps the
+    Service that signs users in with Google and keeps the
     session. It runs on port 3003 and is called through the API Gateway.
   
 
@@ -19,7 +19,7 @@ tags:
   - name: Health
     description: Service status
   - name: Auth
-    description: Google sign-in and session
+    description: Google sign in and session
 
 paths:
   /health:
@@ -43,9 +43,8 @@ paths:
     get:
       tags: [Auth]
       operationId: login
-      summary: Start Google sign-in
-      description: |
-        Redirects to Google's for login.
+      summary: Start Google sign in
+      description: Redirects to Google's for login.
       responses:
         '302':
           description: Redirect to Google.
@@ -72,7 +71,7 @@ paths:
           description: Authorization code issued by Google.
           schema:
             type: string
-          example: 4/0AbC123
+          example: example/0AbC123
       responses:
         '302':
           description: Redirect to the home page or the login page.

@@ -3,8 +3,7 @@ openapi: 3.0.3
 info:
   title: Study Buddy Groq Service API
   version: 1.0.0
-  description: |
-    Internal AI service that generates study flashcards with the Groq API.
+  description:  AI service that generates study flashcards with the Groq API.
 servers:
   - url: http://localhost:3001
     description: Local Groq Service
@@ -14,7 +13,7 @@ security:
 
 tags:
   - name: Health
-    description: Service health checks
+    description: Service health check
   - name: Flashcards
     description: AI flashcard generation
 
@@ -23,12 +22,12 @@ paths:
     get:
       tags: [Health]
       operationId: getGroqHealth
-      summary: Check Groq Service health
-      description: Returns the status, port and AI mode of the Groq Service.
+      summary: Checks Groq service health
+      description: returns the status, port, and mode 
       security: []
       responses:
         '200':
-          description: The service is running.
+          description: Service is running.
           content:
             application/json:
               schema:
@@ -37,16 +36,12 @@ paths:
                 status: ok
                 service: groq-service
                 port: 3001
-                mode: mock
   /generate-flashcards:
     post:
       tags: [Flashcards]
       operationId: generateFlashcards
-      summary: Generate flashcards from study notes
-      description: |
-        Validates notes, then either returns the fixed  cards
-        or asks Groq for flashcards and returns the cards
-        that pass validaton.
+      summary: generate flashcards from notes
+      description: validates notes then returns the fixed cards.
       requestBody:
         required: true
         content:
@@ -60,7 +55,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GenerateFlashcardsResponse'
-              examples:
+              example:
                 live:
                   summary: Live Groq response
                   value:
@@ -69,19 +64,8 @@ paths:
                         answer: Software that manages computer hardware and resources.
                     toolsUsed: []
                     aiGenerated: true
-                mock:
-                  summary: Mock mode response (AI_MODE=mock)
-                  value:
-                    cards:
-                      - question: What does an API Gateway return when a microservice is stopped?
-                        answer: 502 Bad Gateway.
-                      - question: Why must microservices avoid sharing a database?
-                        answer: Each service owns its own data so services stay loosely coupled and communicate only through APIs.
-                    toolsUsed: []
-                    aiGenerated: true
-                    mock: true
         '400':
-          description: notes is missing, not a string, blank, or longer than 8000 char.
+          description: notes is missing, not a string, blank, or longer than allowed.
           content:
             application/json:
               schema:
@@ -131,19 +115,19 @@ paths:
       summary: Generate remedial flashcards for a deck
       description: |
         Reads the deck and its weak cards from the decks service and asks Groq for remedial
-        cards, each tied to a real weak card through sourceCardId.
+        cards.
       parameters:
         - name: deckID
           in: path
           required: true
-          description: ID of the deck.
+          description: ID of deck.
           schema:
             type: string
             maxLength: 100
           example: deck-os
       responses:
         '200':
-          description: The result of the remedial agent run.
+          description: The result of the remedial run.
           content:
             application/json:
               schema:
@@ -168,19 +152,19 @@ paths:
                           threshold: -1
                     aiGenerated: true
                 mock:
-                  summary: Mock mode response (AI_MODE=mock)
+                  summary: Mock mode response
                   value:
                     deckId: deck-os
                     deckTitle: OS Basics
                     cards:
                       - question: In your own words explain What is a deadlock?'
-                        answer: Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        answer: Situation where two or more competing actions are waiting for the other to finish, causing infinite wait.
                         sourceCardId: os-2
                       - question: What key takeaway should you recall for "What is a deadlock?"?
-                        answer: Core fact Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        answer: Core fact Situation where two or more competing actions are waiting for the other to finish, causing infinite wait.
                         sourceCardId: os-2
                       - question: How would you apply this concept in practice What is a deadlock?
-                        answer: Apply by remembering Situation where 2 + competing actions are waiting for the other to finish, causing infinite wait.
+                        answer: Apply by remembering Situation where two or more competing actions are waiting for the other to finish, causing infinite wait.
                         sourceCardId: os-2
                     toolsUsed:
                       - tool: getDeckDetails
@@ -225,7 +209,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                error: Deck 'deck-xyz' was not found.
+                error: Deck deck-xyz was not found.
         '429':
           $ref: '#/components/responses/GroqRateLimited'
         '500':

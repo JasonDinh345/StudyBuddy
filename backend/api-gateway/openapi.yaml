@@ -4,8 +4,8 @@ info:
   title: Study Buddy API Gateway
   version: 1.0.0
   description: |
-    The public entry point of Study Buddy. It forwards each request to the internal groq service 
-    or decks service and relays the service's status code and JSON body.
+    The entry point of study Buddy. This entry point forwards each request to the interal groq service, decks dervice,
+    or user service and relays the service's status and JSON body.
   
 servers:
   - url: http://localhost:3000
@@ -16,29 +16,28 @@ security: []
 
 tags:
   - name: Health
-    description: Gateway status
+    description: gateway status
   - name: AI
-    description: Flashcard generation with Groq
+    description: flashcard generation with GROQ
   - name: Decks
-    description: Create, read, update and delete decks
+    description: read, create, update, and delete decks
   - name: Cards
-    description: Flashcards and their mastery scores
+    description: flashcards and their corresponding mastery scores
   - name: User
-    description: Google sign-in and the current session
+    description: Google signin and the current session
 
 paths:
   /api/health:
     get:
       tags: [Health]
       operationId: getGatewayHealth
-      summary: Gateway and service health
+      summary: Service and Gateway health
       description: |
-        Calls GET /health on the groq-service, decks-service and
-        user-service. Returns 200 when all three answer and 503 when any
-        of them is down.
+        Calls GET health on the groq-service, decks-service, and user-service.
+        Returns the correct response when all three answer.
       responses:
         '200':
-          description: The gateway and evry service are up.
+          description: Gateway and every service is up.
           content:
             application/json:
               schema:
@@ -50,7 +49,7 @@ paths:
                   decks: up
                   user: up
         '503':
-          description: At least one service is down.
+          description: One service is down.
           content:
             application/json:
               schema:
@@ -65,8 +64,8 @@ paths:
     post:
       tags: [AI]
       operationId: generateFlashcards
-      summary: Generate flashcards from study notes
-      description: Returns generated cards.
+      summary: Use study notes to generate flashcards.
+      description: Generated flashcards returned.
       requestBody:
         required: true
         content:
@@ -82,21 +81,21 @@ paths:
                 $ref: '#/components/schemas/GenerateFlashcardsResponse'
               examples:
                 live:
-                  summary: Live Groq response
+                  summary: Live Gorq response.
                   value:
                     cards:
-                      - question: What is an operating system?
+                      - question: What is an operating system
                         answer: Software that manages computer hardware and resources.
                     toolsUsed: []
                     aiGenerated: true
                 mock:
-                  summary: Mock mode response
+                  summary: mock mode response
                   value:
                     cards:
-                      - question: What does an API Gateway return when a microservice is stopped?
-                        answer: 502 Bad Gateway.
+                      - question: What does an API gateway return when a microservice is down?
+                        answer: 502 BadGateway
                       - question: Why must microservices avoid sharing a database?
-                        answer: Each service owns its own data so services stay loosely coupled and communicate only through APIs.
+                        answer: Each service owns it own data so services stay loosely coupled and communicate through APIs
                     toolsUsed: []
                     aiGenerated: true
                     mock: true
@@ -114,10 +113,8 @@ paths:
     post:
       tags: [AI]
       operationId: generateLowMasteryFlashcards
-      summary: Generate remedial flashcards for a deck
-      description: |
-        Runs the AI remedial agent, it reads the deck and its week cards
-        and returns 3 to 4 remedial cards.
+      summary:  generate remedial flashcards for a deck 
+      description: Reads the deck and its week cards and returns remedial cards.
       parameters:
         - name: deckID
           in: path
@@ -129,7 +126,7 @@ paths:
           example: deck-os
       responses:
         '200':
-          description: The result of the remedial agent run.
+          description: Result of the remedial run.
           content:
             application/json:
               schema:
@@ -185,18 +182,18 @@ paths:
     get:
       tags: [Decks]
       operationId: listDecks
-      summary: List decks with their cards
+      summary: List deck with their cards
       parameters:
         - name: userId
           in: query
           required: false
-          description: Only return decks owned by this user.
+          description: Only return deck owned by this user.
           schema:
             type: string
           example: user_demo_1
       responses:
         '200':
-          description: The matching decks, each with its cards.
+          description: Matching decks, each with its cards.
           content:
             application/json:
               schema:
@@ -221,11 +218,10 @@ paths:
     post:
       tags: [Decks]
       operationId: createDeck
-      summary: Create a deck with optional cards
+      summary: Create a deck with its cards
       description: |
-        userId defaults to user_demo_1. Entries in cards without a
-        nonempty question and answer are skipped. 400 response is returned when
-        title is missing or blank or cards is not an array.
+        userId defaults to user_demo_1. 400 response is returned when
+        title is missing or blank.
       requestBody:
         required: true
         content:
@@ -245,13 +241,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Deck'
               example:
-                id: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
+                id: network-123
                 userId: user_demo_1
                 title: Networking Basics
                 isStarter: false
                 cards:
-                  - id: 0b9f8e7d-6c5b-4a39-8271-605f4e3d2c1b
-                    deckId: 7d1c2a3e-5b6f-4c7d-8e9f-0a1b2c3d4e5f
+                  - id: network-123
+                    deckId: network-123
                     userId: user_demo_1
                     question: What does DNS do?
                     answer: Translates domain names to IP addresses.
@@ -267,8 +263,7 @@ paths:
       tags: [Decks]
       operationId: restoreStarterDecks
       summary: Restore deleted starter decks
-      description: |
-        Restores any of the four starter decks that were deleted.
+      description: Restores any of the four starter decks that were deleted.
       responses:
         '200':
           description: Result of the restore.
@@ -286,7 +281,7 @@ paths:
                 nothing:
                   summary: Nothing to restore
                   value:
-                    message: Nothing to restore — all starter decks are already present.
+                    message: Nothing to restore.
                     restoredCount: 0
                     decks: []
         '500':
@@ -376,10 +371,8 @@ paths:
     post:
       tags: [Cards]
       operationId: addCard
-      summary: Add a flashcard to a deck
-      description: |
-        mastery_score default is zero and is clamped to -5 - 5.
-        400 is returned when question or answer is missing or blank.
+      summary: Add flashcard to a deck
+      description: mastery_score default is zero. 400 is returned when question or answer is missing or blank.
       parameters:
         - $ref: '#/components/parameters/DeckId'
       requestBody:
@@ -399,7 +392,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Flashcard'
               example:
-                id: 3f2e1d0c-9b8a-4766-8554-433221100ffe
+                id: deck-123
                 deckId: deck-os
                 userId: user_demo_1
                 question: What is a process?
@@ -418,8 +411,7 @@ paths:
       tags: [Cards]
       operationId: getLowMasteryCards
       summary: List cards below a mastery threshold
-      description: |
-        Returns cards whose mastery_score is strictly below threshold.
+      description: Returns cards whose mastery_score is strictly below threshold.
       parameters:
         - name: userId
           in: query
@@ -445,7 +437,7 @@ paths:
           example: -1
       responses:
         '200':
-          description: Matching cards, sorted by ascending mastery score.
+          description: Matching cards.
           content:
             application/json:
               schema:
@@ -469,9 +461,7 @@ paths:
       tags: [Cards]
       operationId: updateCardMastery
       summary: Change a card's mastery score
-      description: |
-        Send either delta or mastery_score. If both are sent mastery_score wins. The result
-        is clamped to -5 - 5. 
+      description: Send either delta or mastery_score. 
       parameters:
         - name: cardId
           in: path
@@ -522,13 +512,13 @@ paths:
     get:
       tags: [User]
       operationId: userLogin
-      summary: Start Google sign-in
+      summary: Start Google signin
       description: |
-        The user-service answers with response 302 with a redirect to Google's consent
+        The user-service answers with response 302 with a redirect to Google
         page, and Google later sends the browser back to /api/user/callback.
       responses:
         '302':
-          description: Redirect to Google's sign-in page.
+          description: Redirect to Google's signin page.
           headers:
             Location:
               description: Google OAuth URL.
@@ -541,9 +531,9 @@ paths:
     get:
       tags: [User]
       operationId: userCallback
-      summary: Finish Google sign-in
+      summary: Finish Google signin
       description: |
-        Google redirects the browser here with an authorization code. The
+        Google redirects the browser here. The
         user-service exchanges it for Google profile, finds or creates the
         user, starts a session and redirects the browser.
       parameters:
@@ -553,7 +543,7 @@ paths:
           description: Authorization code issued by Google.
           schema:
             type: string
-          example: 4/0AbC123
+          example: exampleauth
       responses:
         '302':
           description: Redirect to the home page after sign-in.
@@ -572,7 +562,7 @@ paths:
     get:
       tags: [User]
       operationId: getCurrentUser
-      summary: Get the signed-in user
+      summary: Get the signed in user
       description: Identifies the user from the session.
       security:
         - SessionCookie: []
@@ -601,8 +591,7 @@ paths:
       tags: [User]
       operationId: userLogout
       summary: Sign out
-      description: |
-        Destroys the session.
+      description: Destroys the session.
       security:
         - SessionCookie: []
       responses:
@@ -737,7 +726,6 @@ components:
           type: string
     GenerateFlashcardsResponse:
       type: object
-      description: AI response schema for flashcard generation.
       required: [cards, toolsUsed, aiGenerated]
       properties:
         cards:
