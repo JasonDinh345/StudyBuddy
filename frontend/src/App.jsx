@@ -341,15 +341,7 @@ export default function App() {
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-<<<<<<< HEAD
-    }, [currentIndex, activeDeckTitle, decks, isFlipped]);
-
-    const minutes = Math.floor(timerState.timeLeft / 60);
-    const seconds = timerState.timeLeft % 60;
-    const formattedTime = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-=======
     }, [safeIndex, resolvedDeckId, decks, isFlipped]);
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
 
     function toggleTimer() {
         setTimerState((prev) => ({ ...prev, isRunning: !prev.isRunning }));
@@ -521,55 +513,18 @@ export default function App() {
                                             statusMsg={statusMsg}
                                         />
 
-<<<<<<< HEAD
-                            <section className="card-box timer-card">
-                                <h3>Timer</h3>
-                                <div className="timer-display">{formattedTime}</div>
-                                <div className="timer-controls">
-                                    <button onClick={toggleTimer} className="icon-btn">
-                                        {timerState.isRunning ? "❚❚" : "▶"}
-                                    </button>
-                                    <button onClick={() => resetTimer(timerState.mode === "study" ? 25 : 5)} className="icon-btn">
-                                        ↻
-                                    </button>
-                                </div>
-                                <div className="timer-mode-buttons">
-                                    <button onClick={() => resetTimer(25)} className={`mode-btn ${timerState.timeLeft === 1500 ? "active-mode" : ""}`}>Study (25m)</button>
-                                    <button onClick={() => resetTimer(5)} className={`mode-btn ${timerState.timeLeft === 300 ? "active-mode" : ""}`}>Rest (5m)</button>
-                                </div>
-                            </section>
-                        </div>
-=======
                                         <PomodoroTimer
                                             timerState={timerState}
                                             onToggle={toggleTimer}
                                             onReset={resetTimer}
                                         />
                                     </div>
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
 
                                     <div className="bottom-row">
                                         <FlashcardViewer {...flashcardViewerProps} />
 
 
 
-<<<<<<< HEAD
-                {activeTab === "timer" && (
-                    <div className="fullscreen-timer">
-                        <h2>Focus Timer</h2>
-                        <div className="big-timer-display">{formattedTime}</div>
-                        <div className="timer-controls big-controls">
-                            <button onClick={toggleTimer} className="primary-btn">
-                                {timerState.isRunning ? "Pause" : "Start"}
-                            </button>
-                            <button onClick={() => resetTimer(25)} className="nav-action-btn">Reset (25m)</button>
-                            <button onClick={() => resetTimer(5)} className="nav-action-btn">Rest (5m)</button>
-                        </div>
-                    </div>
-                )}
-            </main>
-        </div>
-=======
                                         <DeckList
                                             decks={decks}
                                             activeDeckId={resolvedDeckId}
@@ -609,6 +564,5 @@ export default function App() {
                 </main>
             </div>
         </BrowserRouter>
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
     );
 }

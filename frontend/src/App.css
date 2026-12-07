@@ -471,8 +471,6 @@ body {
 @keyframes warningFade {
   from {opacity: 1;}
   to {opacity: 0;}
-<<<<<<< HEAD
-=======
 }
 /*Keep left sidebar & bottom motto completely stationary */
 .sidebar {
@@ -629,9 +627,6 @@ body {
 
 .restore-starter-btn:active {
   transform: translateY(0);
-<<<<<<< HEAD
->>>>>>> 3e36513a6ad58f687e787d8098a3d3f62e83341b
-=======
 }
 .decks-footer {
   flex-direction: column;
@@ -877,5 +872,4 @@ body {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
 }
