@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 info:
-  title: Study Buddy Groq Service API
+  title: StudyBuddy Groq Service API
   version: 1.0.0
   description:  AI service that generates study flashcards with the Groq API.
 servers:
@@ -36,6 +36,7 @@ paths:
                 status: ok
                 service: groq-service
                 port: 3001
+                mode: mock
   /generate-flashcards:
     post:
       tags: [Flashcards]
@@ -55,7 +56,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GenerateFlashcardsResponse'
-              example:
+              examples:
                 live:
                   summary: Live Groq response
                   value:
