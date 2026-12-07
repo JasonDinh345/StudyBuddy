@@ -1,3 +1,16 @@
 {
-    "users": []
+  "users": [
+    {
+      "username": "12341234",
+      "email": "jasondinh345@gmail.com",
+      "password": "$2b$10$Eo4XklchEypUgwIgPpPEiOPyEPp6WDwFA2zWBviRWFxHZxfSK84uK",
+      "id": "9a367421-433e-46bf-b9f7-b67e9ea2c42e"
+    },
+    {
+      "id": "c2eaaede-3359-46e9-96e3-484412d7631c",
+      "googleId": "107126542881513820133",
+      "email": "jasond34@uw.edu",
+      "username": "Jason Nguyen Dinh"
+    }
+  ]
 }

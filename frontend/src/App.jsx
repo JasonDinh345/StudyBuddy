@@ -16,7 +16,9 @@ import PomodoroTimer from "./components/PomodoroTimer";
 import FlashcardViewer from "./components/FlashcardViewer";
 import DeckList from "./components/DeckList";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { UserProvider } from "./context/UserContext";
+import { useUser } from "./context/UserContext";
+import { Login } from "./pages/Login";
+import { useNavigate } from "react-router-dom";
 export default function App() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
         const saved = localStorage.getItem("studybuddy_sidebar_open");
@@ -63,6 +65,13 @@ export default function App() {
         }
         return { timeLeft: 25 * 60, isRunning: false, mode: "study" };
     });
+    const { user, isReady } = useUser();
+    const navigate = useNavigate();
+    useEffect(() => {
+        if (isReady && !user) {
+            navigate("/login", { replace: true });
+        }
+    }, [user, isReady, navigate]);
 
     // Load persisted decks from decks-service via API Gateway
     useEffect(() => {
@@ -99,7 +108,7 @@ export default function App() {
             cancelled = true;
         };
     }, []);
-
+    console.log(decks);
     useEffect(() => {
         localStorage.setItem(
             "studybuddy_sidebar_open",
@@ -515,91 +524,82 @@ export default function App() {
         onDiscardRemedial: handleDiscardRemedial
     };
     return (
-        <BrowserRouter>
-            <UserProvider>
-                <div className="app-layout">
-                    <Sidebar
-                        isOpen={isSidebarOpen}
-                        onToggle={() => setIsSidebarOpen((prev) => !prev)}
-                    />
+        <div className="app-layout">
+            <Sidebar
+                isOpen={isSidebarOpen}
+                onToggle={() => setIsSidebarOpen((prev) => !prev)}
+            />
 
-                    <main className="main-content">
-                        <Routes>
-                            <Route
-                                path="/"
-                                element={
-                                    <div className="dashboard-grid">
-                                        <div className="top-row">
-                                            <GenerateForm
-                                                notesInput={notesInput}
-                                                onNotesChange={setNotesInput}
-                                                onSubmit={
-                                                    handleGenerateFlashcards
-                                                }
-                                                isGenerating={isGenerating}
-                                                statusMsg={statusMsg}
-                                            />
-
-                                            <PomodoroTimer
-                                                timerState={timerState}
-                                                onToggle={toggleTimer}
-                                                onReset={resetTimer}
-                                            />
-                                        </div>
-
-                                        <div className="bottom-row">
-                                            <FlashcardViewer
-                                                {...flashcardViewerProps}
-                                            />
-
-                                            <DeckList
-                                                decks={decks}
-                                                activeDeckId={resolvedDeckId}
-                                                isLoadingDecks={isLoadingDecks}
-                                                decksError={decksError}
-                                                isRestoring={isRestoring}
-                                                restoreMsg={restoreMsg}
-                                                onSelectDeck={selectDeck}
-                                                onDeleteDeck={handleDeleteDeck}
-                                                onRestoreStarterDecks={
-                                                    handleRestoreStarterDecks
-                                                }
-                                            />
-                                        </div>
-                                    </div>
-                                }
-                            />
-
-                            <Route
-                                path="/flashcards"
-                                element={
-                                    <FlashcardViewer
-                                        {...flashcardViewerProps}
-                                        isFullscreen
+            <main className="main-content">
+                <Routes>
+                    <Route
+                        path="/"
+                        element={
+                            <div className="dashboard-grid">
+                                <div className="top-row">
+                                    <GenerateForm
+                                        notesInput={notesInput}
+                                        onNotesChange={setNotesInput}
+                                        onSubmit={handleGenerateFlashcards}
+                                        isGenerating={isGenerating}
+                                        statusMsg={statusMsg}
                                     />
-                                }
-                            />
 
-                            <Route
-                                path="/timer"
-                                element={
                                     <PomodoroTimer
                                         timerState={timerState}
                                         onToggle={toggleTimer}
                                         onReset={resetTimer}
-                                        isFullscreen
                                     />
-                                }
+                                </div>
+
+                                <div className="bottom-row">
+                                    <FlashcardViewer
+                                        {...flashcardViewerProps}
+                                    />
+
+                                    <DeckList
+                                        decks={decks}
+                                        activeDeckId={resolvedDeckId}
+                                        isLoadingDecks={isLoadingDecks}
+                                        decksError={decksError}
+                                        isRestoring={isRestoring}
+                                        restoreMsg={restoreMsg}
+                                        onSelectDeck={selectDeck}
+                                        onDeleteDeck={handleDeleteDeck}
+                                        onRestoreStarterDecks={
+                                            handleRestoreStarterDecks
+                                        }
+                                    />
+                                </div>
+                            </div>
+                        }
+                    />
+
+                    <Route
+                        path="/flashcards"
+                        element={
+                            <FlashcardViewer
+                                {...flashcardViewerProps}
+                                isFullscreen
                             />
-                            <Route path="/login" element={<Login />} />
-                            <Route
-                                path="*"
-                                element={<Navigate to="/" replace />}
+                        }
+                    />
+
+                    <Route
+                        path="/timer"
+                        element={
+                            <PomodoroTimer
+                                timerState={timerState}
+                                onToggle={toggleTimer}
+                                onReset={resetTimer}
+                                isFullscreen
                             />
-                        </Routes>
-                    </main>
-                </div>
-            </UserProvider>
-        </BrowserRouter>
+                        }
+                    />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+            </main>
+        </div>
     );
 }

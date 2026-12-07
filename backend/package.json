@@ -5,7 +5,7 @@
     "main": "server.js",
     "scripts": {
         "test": "echo \"Error: no test specified\" && exit 1",
-        "start": "concurrently -n groq,decks,user,gateway -c blue,magenta,orange,green, \"npm start --prefix groq-service\" \"npm start --prefix decks-service\" \"npm start --prefix user-service\"\"npm start --prefix api-gateway\"",
+        "start": "concurrently -n groq,decks,user,gateway -c blue,magenta,yellow,green \"npm start --prefix groq-service\" \"npm start --prefix decks-service\" \"npm start --prefix user-service\" \"npm start --prefix api-gateway\"",
         "install-all": "npm install && npm install --prefix groq-service && npm install --prefix user-service && npm install --prefix decks-service && npm install --prefix api-gateway"
     },
     "keywords": [],
