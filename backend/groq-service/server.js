@@ -18,7 +18,9 @@ const MAX_NOTES_LENGTH = 8000;
 // Exclusive upper bound (< -1 selects mastery_score <= -2, ignoring a single -1 miss)
 const LOW_MASTERY_THRESHOLD = -1;
 app.use(express.json());
-const spec = YAML.parse(fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+const spec = YAML.parse(
+    fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8")
+);
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 // Public health check for gateway monitoring
 app.get("/health", (req, res) => {
@@ -26,7 +28,7 @@ app.get("/health", (req, res) => {
         status: "ok",
         service: "groq-service",
         port: Number(PORT),
-        mode: process.env.AI_MODE || "live",
+        mode: process.env.AI_MODE || "live"
     });
 });
 
@@ -45,30 +47,43 @@ function createHttpError(status, message) {
     return err;
 }
 // Helper for calling decks-service over HTTP with x-api-key
-async function callDecksService(path) {
+async function callDecksService(path, cookie = "") {
+    const url = `${DECKS_URL}${path}`;
+
     let response;
+
     try {
-        response = await fetch(`${DECKS_URL}${path}`, {
-            headers: { "x-api-key": SERVICE_API_KEY },
-            signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
+        response = await fetch(url, {
+            headers: {
+                "x-api-key": SERVICE_API_KEY,
+                cookie
+            },
+            signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS)
         });
-    } catch {
+    } catch (err) {
         throw createHttpError(
             502,
             "Could not reach decks-service to gather flashcard data."
         );
     }
 
-    const data = await response.json().catch(() => ({}));
-    if (response.status === 404) {
-        throw createHttpError(404, data.error || "Requested deck was not found.");
+    const body = await response.text();
+
+    let data = {};
+
+    try {
+        data = body ? JSON.parse(body) : {};
+    } catch {
+        data = { error: body };
     }
+
     if (!response.ok) {
         throw createHttpError(
-            502,
-            data.error || "decks-service returned an unexpected error."
+            response.status,
+            data.error || data.message || "Decks Service request failed."
         );
     }
+
     return data;
 }
 
@@ -86,17 +101,17 @@ const toolSchemas = [
                 properties: {
                     deckId: {
                         type: "string",
-                        description: "The ID of the active deck to inspect.",
+                        description: "The ID of the active deck to inspect."
                     },
                     threshold: {
                         type: "number",
                         description:
-                            "Mastery score upper bound (exclusive). Defaults to -1 (which selects cards with mastery_score <= -2).",
-                    },
+                            "Mastery score upper bound (exclusive). Defaults to -1 (which selects cards with mastery_score <= -2)."
+                    }
                 },
-                required: ["deckId"],
-            },
-        },
+                required: ["deckId"]
+            }
+        }
     },
     {
         type: "function",
@@ -110,18 +125,22 @@ const toolSchemas = [
                 properties: {
                     deckId: {
                         type: "string",
-                        description: "The ID of the active deck.",
-                    },
+                        description: "The ID of the active deck."
+                    }
                 },
-                required: ["deckId"],
-            },
-        },
-    },
+                required: ["deckId"]
+            }
+        }
+    }
 ];
 
 // Server-side tool handlers (each calls decks-service via HTTP, never db.json)
 const toolHandlers = {
-    async getLowMasteryCards({ deckId, threshold = LOW_MASTERY_THRESHOLD }) {
+    async getLowMasteryCards({
+        deckId,
+        threshold = LOW_MASTERY_THRESHOLD,
+        cookie
+    }) {
         const numericThreshold =
             typeof threshold === "number" &&
             !Number.isNaN(threshold) &&
@@ -129,23 +148,27 @@ const toolHandlers = {
                 ? threshold
                 : LOW_MASTERY_THRESHOLD;
         const data = await callDecksService(
-            `/cards/low-mastery?deckId=${encodeURIComponent(deckId)}&threshold=${encodeURIComponent(numericThreshold)}`
+            `/cards/low-mastery?deckId=${encodeURIComponent(deckId)}&threshold=${encodeURIComponent(numericThreshold)}`,
+            cookie
         );
         return {
             deckId,
             threshold: numericThreshold,
-            cards: Array.isArray(data.cards) ? data.cards : [],
+            cards: Array.isArray(data.cards) ? data.cards : []
         };
     },
 
-    async getDeckDetails({ deckId }) {
-        const deck = await callDecksService(`/decks/${encodeURIComponent(deckId)}`);
+    async getDeckDetails({ deckId, cookie }) {
+        const deck = await callDecksService(
+            `/decks/${encodeURIComponent(deckId)}`,
+            cookie
+        );
         return {
             id: deck.id,
             title: deck.title,
-            cards: Array.isArray(deck.cards) ? deck.cards : [],
+            cards: Array.isArray(deck.cards) ? deck.cards : []
         };
-    },
+    }
 };
 
 // Shared upstream Groq caller with 15s timeout and 429/503 error mapping
@@ -156,10 +179,10 @@ async function callGroqChat(payload) {
             method: "POST",
             headers: {
                 Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-                "Content-Type": "application/json",
+                "Content-Type": "application/json"
             },
             body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+            signal: AbortSignal.timeout(GROQ_TIMEOUT_MS)
         });
     } catch (err) {
         if (err.name === "TimeoutError" || err.name === "AbortError") {
@@ -183,7 +206,10 @@ async function callGroqChat(payload) {
                 "Groq API rate limit exceeded. Please try again shortly."
             );
         }
-        throw createHttpError(503, "Groq AI service is temporarily unavailable.");
+        throw createHttpError(
+            503,
+            "Groq AI service is temporarily unavailable."
+        );
     }
 
     return data;
@@ -211,10 +237,10 @@ function extractAndValidateCards(rawText) {
     const candidateList = Array.isArray(parsed)
         ? parsed
         : Array.isArray(parsed?.cards)
-            ? parsed.cards
-            : Array.isArray(parsed?.flashcards)
-                ? parsed.flashcards
-                : null;
+          ? parsed.cards
+          : Array.isArray(parsed?.flashcards)
+            ? parsed.flashcards
+            : null;
 
     if (!candidateList) {
         return null;
@@ -232,9 +258,10 @@ function extractAndValidateCards(rawText) {
         .map((card) => ({
             question: card.question.trim(),
             answer: card.answer.trim(),
-            ...(typeof card.sourceCardId === "string" && card.sourceCardId.trim()
+            ...(typeof card.sourceCardId === "string" &&
+            card.sourceCardId.trim()
                 ? { sourceCardId: card.sourceCardId.trim() }
-                : {}),
+                : {})
         }));
 
     return validCards;
@@ -246,23 +273,23 @@ function buildMockRemedialCards(deckTitle, lowMasteryCards) {
         (card) => ({
             question: `[Mock Drill - ${deckTitle}] In your own words, explain: ${card.question}`,
             answer: card.answer,
-            sourceCardId: card.id,
+            sourceCardId: card.id
         }),
         (card) => ({
             question: `[Mock Drill - ${deckTitle}] What key takeaway should you recall for "${card.question}"?`,
             answer: `Core fact: ${card.answer}`,
-            sourceCardId: card.id,
+            sourceCardId: card.id
         }),
         (card) => ({
             question: `[Mock Drill - ${deckTitle}] How would you apply this concept in practice: ${card.question}`,
             answer: `Apply by remembering: ${card.answer}`,
-            sourceCardId: card.id,
+            sourceCardId: card.id
         }),
         (card) => ({
             question: `[Mock Drill - ${deckTitle}] Quick check — what common mistake happens with: ${card.question}`,
             answer: `Avoid confusion by recalling: ${card.answer}`,
-            sourceCardId: card.id,
-        }),
+            sourceCardId: card.id
+        })
     ];
 
     const targetCount = Math.min(4, Math.max(3, lowMasteryCards.length));
@@ -276,21 +303,25 @@ function buildMockRemedialCards(deckTitle, lowMasteryCards) {
 }
 
 // Agentic remedial loop using both tools against decks-service
-async function runRemedialAgent(deckId) {
+async function runRemedialAgent(deckId, cookie) {
     const toolsUsed = [];
 
     // Mock mode calls both real decks-service tools via HTTP without calling Groq
     if (process.env.AI_MODE === "mock") {
-        const deckDetails = await toolHandlers.getDeckDetails({ deckId });
+        const deckDetails = await toolHandlers.getDeckDetails({
+            deckId,
+            cookie
+        });
         toolsUsed.push({ tool: "getDeckDetails", args: { deckId } });
 
         const lowData = await toolHandlers.getLowMasteryCards({
             deckId,
             threshold: LOW_MASTERY_THRESHOLD,
+            cookie
         });
         toolsUsed.push({
             tool: "getLowMasteryCards",
-            args: { deckId, threshold: LOW_MASTERY_THRESHOLD },
+            args: { deckId, threshold: LOW_MASTERY_THRESHOLD }
         });
 
         if (lowData.cards.length === 0) {
@@ -301,7 +332,7 @@ async function runRemedialAgent(deckId) {
                 toolsUsed,
                 message: "No weak cards at or below -2 in this deck yet!",
                 aiGenerated: true,
-                mock: true,
+                mock: true
             };
         }
 
@@ -315,7 +346,7 @@ async function runRemedialAgent(deckId) {
             cards: mockCards,
             toolsUsed,
             aiGenerated: true,
-            mock: true,
+            mock: true
         };
     }
 
@@ -342,13 +373,13 @@ async function runRemedialAgent(deckId) {
                 "Ground each card by including sourceCardId matching one of the real weak card IDs returned by " +
                 "getLowMasteryCards. " +
                 'When finished, return ONLY valid JSON in the exact format: { "cards": [ { "question": "...", ' +
-                '"answer": "...", "sourceCardId": "..." } ] }.',
+                '"answer": "...", "sourceCardId": "..." } ] }.'
         },
         {
             role: "user",
             content: `Analyze deck "${deckId}" using your tools and generate 3 to 4 remedial practice flashcards for any 
-            cards with mastery_score at or below -2.`,
-        },
+            cards with mastery_score at or below -2.`
+        }
     ];
     let deckDetails = null;
     let lowMasteryCards = null;
@@ -360,7 +391,7 @@ async function runRemedialAgent(deckId) {
             tools: toolSchemas,
             tool_choice: "auto",
             temperature: 0.2,
-            max_completion_tokens: 1500,
+            max_completion_tokens: 1500
         });
         const assistantMessage = groqData.choices?.[0]?.message;
         if (!assistantMessage) {
@@ -393,11 +424,17 @@ async function runRemedialAgent(deckId) {
                     role: "tool",
                     tool_call_id: toolCall.id,
                     name: fnName || "unknown",
-                    content: JSON.stringify({ error: `Unknown tool: ${fnName}` }),
+                    content: JSON.stringify({
+                        error: `Unknown tool: ${fnName}`
+                    })
                 });
                 continue;
             }
-            const result = await handler(parsedArgs);
+            const result = await handler({
+                ...parsedArgs,
+                deckId,
+                cookie
+            });
             toolsUsed.push({ tool: fnName, args: parsedArgs });
             if (fnName === "getDeckDetails") {
                 deckDetails = result;
@@ -408,7 +445,7 @@ async function runRemedialAgent(deckId) {
                 role: "tool",
                 tool_call_id: toolCall.id,
                 name: fnName,
-                content: JSON.stringify(result),
+                content: JSON.stringify(result)
             });
         }
         // Short circuit cleanly if both tools ran and there are zero weak cards <= -2
@@ -423,24 +460,30 @@ async function runRemedialAgent(deckId) {
                 cards: [],
                 toolsUsed,
                 message: "No weak cards at or below -2 in this deck yet!",
-                aiGenerated: true,
+                aiGenerated: true
             };
         }
     }
     // ensure deck metadata is known even if the model skipped one tool
     if (!deckDetails) {
-        deckDetails = await toolHandlers.getDeckDetails({ deckId });
+        if (!deckDetails) {
+            deckDetails = await toolHandlers.getDeckDetails({
+                deckId,
+                cookie
+            });
+        }
         toolsUsed.push({ tool: "getDeckDetails", args: { deckId } });
     }
     if (!Array.isArray(lowMasteryCards)) {
         const lowData = await toolHandlers.getLowMasteryCards({
             deckId,
             threshold: LOW_MASTERY_THRESHOLD,
+            cookie
         });
         lowMasteryCards = lowData.cards;
         toolsUsed.push({
             tool: "getLowMasteryCards",
-            args: { deckId, threshold: LOW_MASTERY_THRESHOLD },
+            args: { deckId, threshold: LOW_MASTERY_THRESHOLD }
         });
     }
     if (lowMasteryCards.length === 0) {
@@ -450,7 +493,7 @@ async function runRemedialAgent(deckId) {
             cards: [],
             toolsUsed,
             message: "No weak cards at or below -2 in this deck yet!",
-            aiGenerated: true,
+            aiGenerated: true
         };
     }
 
@@ -461,7 +504,7 @@ async function runRemedialAgent(deckId) {
             role: "user",
             content:
                 'Return ONLY a valid JSON object matching { "cards": [ { "question": "...", "answer": "...", ' +
-                '"sourceCardId": "..." } ] } with 3 to 4 remedial flashcards grounded only in the weak cards returned above.',
+                '"sourceCardId": "..." } ] } with 3 to 4 remedial flashcards grounded only in the weak cards returned above.'
         });
 
         const formattedResp = await callGroqChat({
@@ -469,7 +512,7 @@ async function runRemedialAgent(deckId) {
             messages,
             temperature: 0.2,
             max_completion_tokens: 1500,
-            response_format: { type: "json_object" },
+            response_format: { type: "json_object" }
         });
 
         const formattedText =
@@ -490,7 +533,7 @@ async function runRemedialAgent(deckId) {
         answer: card.answer,
         sourceCardId: validWeakIds.has(card.sourceCardId)
             ? card.sourceCardId
-            : lowMasteryCards[idx % lowMasteryCards.length].id,
+            : lowMasteryCards[idx % lowMasteryCards.length].id
     }));
 
     return {
@@ -498,7 +541,7 @@ async function runRemedialAgent(deckId) {
         deckTitle: deckDetails.title,
         cards: groundedCards,
         toolsUsed,
-        aiGenerated: true,
+        aiGenerated: true
     };
 }
 // Generate flashcards from raw pasted notes
@@ -509,7 +552,7 @@ app.post("/generate-flashcards", requireApiKey, async (req, res) => {
     }
     if (notes.trim().length > MAX_NOTES_LENGTH) {
         return res.status(400).json({
-            error: `Notes must be ${MAX_NOTES_LENGTH} characters or fewer.`,
+            error: `Notes must be ${MAX_NOTES_LENGTH} characters or fewer.`
         });
     }
     if (process.env.AI_MODE === "mock") {
@@ -518,23 +561,22 @@ app.post("/generate-flashcards", requireApiKey, async (req, res) => {
                 {
                     question:
                         "[Mock] What does an API Gateway return when a microservice is stopped?",
-                    answer: "502 Bad Gateway.",
+                    answer: "502 Bad Gateway."
                 },
                 {
                     question:
                         "[Mock] Why must microservices avoid sharing a database?",
-                    answer:
-                        "Each service owns its own data so services stay loosely coupled and communicate only through APIs.",
-                },
+                    answer: "Each service owns its own data so services stay loosely coupled and communicate only through APIs."
+                }
             ],
             toolsUsed: [],
             aiGenerated: true,
-            mock: true,
+            mock: true
         });
     }
     if (!process.env.GROQ_API_KEY) {
         return res.status(503).json({
-            error: "AI service is not configured (missing GROQ_API_KEY).",
+            error: "AI service is not configured (missing GROQ_API_KEY)."
         });
     }
 
@@ -564,35 +606,35 @@ Only use information supported by the notes.
                 {
                     role: "system",
                     content:
-                        "You are a helpful teaching assistant that creates accurate study flashcards.",
+                        "You are a helpful teaching assistant that creates accurate study flashcards."
                 },
                 {
                     role: "user",
-                    content: prompt,
-                },
+                    content: prompt
+                }
             ],
             temperature: 0.2,
             max_completion_tokens: 2000,
-            response_format: { type: "json_object" },
+            response_format: { type: "json_object" }
         });
 
         const text = groqData.choices?.[0]?.message?.content?.trim() || "";
         const validCards = extractAndValidateCards(text);
         if (!validCards || validCards.length === 0) {
             return res.status(503).json({
-                error: "AI service returned malformed flashcard data.",
+                error: "AI service returned malformed flashcard data."
             });
         }
 
         return res.status(200).json({
             cards: validCards,
             toolsUsed: [],
-            aiGenerated: true,
+            aiGenerated: true
         });
     } catch (err) {
         console.error("POST /generate-flashcards error:", err);
         return res.status(err.status || 500).json({
-            error: err.message || "Internal Server Error during AI generation.",
+            error: err.message || "Internal Server Error during AI generation."
         });
     }
 });
@@ -600,16 +642,22 @@ Only use information supported by the notes.
 app.post("/low-mastery/:deckID", requireApiKey, async (req, res) => {
     const { deckID } = req.params;
     if (!deckID || !deckID.trim() || deckID.length > 100) {
-        return res.status(400).json({ error: "Valid deckID parameter is required." });
+        return res
+            .status(400)
+            .json({ error: "Valid deckID parameter is required." });
     }
 
     try {
-        const result = await runRemedialAgent(deckID.trim());
+        const result = await runRemedialAgent(
+            deckID.trim(),
+            req.headers.cookie || ""
+        );
         return res.status(200).json(result);
     } catch (err) {
         console.error("POST /low-mastery/:deckID error:", err);
         return res.status(err.status || 500).json({
-            error: err.message || "Internal Server Error during remedial AI run.",
+            error:
+                err.message || "Internal Server Error during remedial AI run."
         });
     }
 });

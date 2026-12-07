@@ -27,22 +27,24 @@ export default function Sidebar({ isOpen, onToggle }) {
                 </div>
 
                 <nav className="sidebar-nav" aria-label="Primary navigation">
-                    <NavLink to="/" end className={getNavClass}>
-                        Dashboard
-                    </NavLink>
-                    <NavLink to="/flashcards" className={getNavClass}>
-                        Flashcards
-                    </NavLink>
-                    <NavLink to="/timer" className={getNavClass}>
-                        Timer
-                    </NavLink>
                     {user ? (
-                        <div className="profile-menu" onClick={logout}>
-                            <div className="nav-item profile-trigger">
-                                {user.username}
-                                <span className="profile-arrow"></span>
+                        <>
+                            <NavLink to="/" end className={getNavClass}>
+                                Dashboard
+                            </NavLink>
+                            <NavLink to="/flashcards" className={getNavClass}>
+                                Flashcards
+                            </NavLink>
+                            <NavLink to="/timer" className={getNavClass}>
+                                Timer
+                            </NavLink>
+                            <div className="profile-menu" onClick={logout}>
+                                <div className="nav-item profile-trigger">
+                                    {user.username}
+                                    <span className="profile-arrow"></span>
+                                </div>
                             </div>
-                        </div>
+                        </>
                     ) : (
                         <NavLink to="/login" className={getNavClass}>
                             Login

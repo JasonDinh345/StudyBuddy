@@ -200,7 +200,7 @@ export function Login() {
                                     className="text-2xl font-bold "
                                     onClick={() => {
                                         window.location.href =
-                                            "http://localhost:3000/api/user/login";
+                                            "http://localhost:3000/api/user/google/login";
                                     }}
                                 >
                                     Sign in w/ Google

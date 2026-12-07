@@ -109,7 +109,8 @@ app.post("/api/groq/low-mastery/:deckID", (req, res) => {
         `/low-mastery/${encodeURIComponent(req.params.deckID)}`,
         {
             method: "POST",
-            body: req.body
+            body: req.body,
+            cookie: req.headers.cookie
         }
     );
 });
@@ -118,34 +119,42 @@ app.get("/api/decks", (req, res) => {
     const qs = req.query.userId
         ? `?userId=${encodeURIComponent(req.query.userId)}`
         : "";
-    forward(res, "decks", `/decks${qs}`);
+    forward(res, "decks", `/decks${qs}`, { cookie: req.headers.cookie });
 });
 // Must come before /api/decks/:deckId
 app.post("/api/decks/restore-starter", (req, res) => {
-    forward(res, "decks", "/decks/restore-starter", { method: "POST" });
+    forward(res, "decks", "/decks/restore-starter", {
+        method: "POST",
+        cookie: req.headers.cookie
+    });
 });
 
 app.get("/api/decks/:deckId", (req, res) => {
-    forward(res, "decks", `/decks/${encodeURIComponent(req.params.deckId)}`);
+    forward(res, "decks", `/decks/${encodeURIComponent(req.params.deckId)}`, {
+        cookie: req.headers.cookie
+    });
 });
 
 app.post("/api/decks", (req, res) => {
     forward(res, "decks", "/decks", {
         method: "POST",
-        body: req.body
+        body: req.body,
+        cookie: req.headers.cookie
     });
 });
 
 app.put("/api/decks/:deckId", (req, res) => {
     forward(res, "decks", `/decks/${encodeURIComponent(req.params.deckId)}`, {
         method: "PUT",
-        body: req.body
+        body: req.body,
+        cookie: req.headers.cookie
     });
 });
 
 app.delete("/api/decks/:deckId", (req, res) => {
     forward(res, "decks", `/decks/${encodeURIComponent(req.params.deckId)}`, {
-        method: "DELETE"
+        method: "DELETE",
+        cookie: req.headers.cookie
     });
 });
 
@@ -156,7 +165,8 @@ app.post("/api/decks/:deckId/cards", (req, res) => {
         `/decks/${encodeURIComponent(req.params.deckId)}/cards`,
         {
             method: "POST",
-            body: req.body
+            body: req.body,
+            cookie: req.headers.cookie
         }
     );
 });
@@ -168,13 +178,16 @@ app.get("/api/cards/low-mastery", (req, res) => {
     if (req.query.threshold !== undefined)
         params.set("threshold", req.query.threshold);
     const qs = params.toString() ? `?${params.toString()}` : "";
-    forward(res, "decks", `/cards/low-mastery${qs}`);
+    forward(res, "decks", `/cards/low-mastery${qs}`, {
+        cookie: req.headers.cookie
+    });
 });
 
 app.patch("/api/cards/:cardId", (req, res) => {
     forward(res, "decks", `/cards/${encodeURIComponent(req.params.cardId)}`, {
         method: "PATCH",
-        body: req.body
+        body: req.body,
+        cookie: req.headers.cookie
     });
 });
 // user/oauth

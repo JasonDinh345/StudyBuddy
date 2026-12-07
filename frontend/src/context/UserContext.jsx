@@ -4,8 +4,9 @@ import { getUser, logoutUser, loginUser, registerUser } from "../services/api";
 const UserContext = createContext(undefined);
 export const UserProvider = ({ children }) => {
     const [user, setUser] = useState();
-
+    const [isReady, setIsReady] = useState(false);
     useEffect(() => {
+        setIsReady(false);
         async function authUser() {
             try {
                 const res = await getUser();
@@ -13,6 +14,8 @@ export const UserProvider = ({ children }) => {
             } catch (error) {
                 console.error(error);
                 setUser(undefined);
+            } finally {
+                setIsReady(true);
             }
         }
 
@@ -51,7 +54,9 @@ export const UserProvider = ({ children }) => {
     };
 
     return (
-        <UserContext.Provider value={{ login, logout, user, register }}>
+        <UserContext.Provider
+            value={{ login, logout, user, register, isReady }}
+        >
             {children}
         </UserContext.Provider>
     );

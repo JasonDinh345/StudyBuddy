@@ -186,7 +186,6 @@ app.get("/callback", requireApiKey, async (req, res) => {
 });
 app.post("/register", requireApiKey, async (req, res) => {
     const { username, password, email } = req.body;
-    console.log(req.body);
     if (!username.trim() || !password.trim() || !email.trim()) {
         return res.status(400).json({ message: "Invalid Input" });
     } else if (username.length < 5) {

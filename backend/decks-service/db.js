@@ -7,7 +7,7 @@ import {
     DEMO_USER_ID,
     STARTER_USER,
     STARTER_DECKS,
-    STARTER_FLASHCARDS,
+    STARTER_FLASHCARDS
 } from "./seed.js";
 
 const dataDir = fileURLToPath(new URL("./data", import.meta.url));
@@ -20,7 +20,7 @@ async function getDb() {
         dbInstance = await JSONFilePreset(dbPath, {
             users: [],
             decks: [],
-            flashcards: [],
+            flashcards: []
         });
     }
     return dbInstance;
@@ -32,34 +32,38 @@ function clampMastery(score) {
 function attachCards(decks, flashcards) {
     return decks.map((deck) => ({
         ...deck,
-        cards: flashcards.filter((card) => card.deckId === deck.id),
+        cards: flashcards.filter((card) => card.deckId === deck.id)
     }));
 }
 
 export async function getAllDecks(userId) {
-    const db=await getDb();
-    const filteredDecks = userId
-        ? db.data.decks.filter((d) => d.userId === userId)
-        : db.data.decks;
+    const db = await getDb();
+    const filteredDecks = db.data.decks.filter((d) => d.userId === userId);
+
     return attachCards(filteredDecks, db.data.flashcards);
 }
 
 export async function getDeckById(deckId) {
-    const db=await getDb();
+    const db = await getDb();
     const deck = db.data.decks.find((d) => d.id === deckId);
     if (!deck) return null;
     const cards = db.data.flashcards.filter((c) => c.deckId === deckId);
     return { ...deck, cards };
 }
+export async function getCardById(cardId) {
+    const db = await getDb();
+    const card = db.data.flashcards.find((d) => d.id === cardId);
+    return card;
+}
 
-export async function createDeck({ title, userId = DEMO_USER_ID, cards = [] }) {
-    const db=await getDb();
+export async function createDeck({ title, userId, cards = [] }) {
+    const db = await getDb();
 
     const newDeck = {
         id: crypto.randomUUID(),
         userId,
         title: title.trim(),
-        isStarter: false,
+        isStarter: false
     };
 
     db.data.decks.push(newDeck);
@@ -80,7 +84,9 @@ export async function createDeck({ title, userId = DEMO_USER_ID, cards = [] }) {
             question: c.question.trim(),
             answer: c.answer.trim(),
             mastery_score:
-                typeof c.mastery_score === "number" ? clampMastery(c.mastery_score) : 0,
+                typeof c.mastery_score === "number"
+                    ? clampMastery(c.mastery_score)
+                    : 0
         }));
 
     db.data.flashcards.push(...validCards);
@@ -90,7 +96,7 @@ export async function createDeck({ title, userId = DEMO_USER_ID, cards = [] }) {
 }
 
 export async function updateDeck(deckId, { title }) {
-    const db=await getDb();
+    const db = await getDb();
     const deck = db.data.decks.find((d) => d.id === deckId);
     if (!deck) return null;
 
@@ -102,7 +108,7 @@ export async function updateDeck(deckId, { title }) {
 }
 
 export async function deleteDeck(deckId) {
-    const db=await getDb();
+    const db = await getDb();
     const idx = db.data.decks.findIndex((d) => d.id === deckId);
     if (idx === -1) return false;
 
@@ -116,7 +122,7 @@ export async function addCardToDeck(
     deckId,
     { question, answer, mastery_score = 0 }
 ) {
-    const db=await getDb();
+    const db = await getDb();
     const deck = db.data.decks.find((d) => d.id === deckId);
     if (!deck) return null;
 
@@ -127,7 +133,7 @@ export async function addCardToDeck(
         question: question.trim(),
         answer: answer.trim(),
         mastery_score:
-            typeof mastery_score === "number" ? clampMastery(mastery_score) : 0,
+            typeof mastery_score === "number" ? clampMastery(mastery_score) : 0
     };
 
     db.data.flashcards.push(newCard);
@@ -136,7 +142,7 @@ export async function addCardToDeck(
 }
 
 export async function updateCardMastery(cardId, { delta, mastery_score }) {
-    const db=await getDb();
+    const db = await getDb();
     const card = db.data.flashcards.find((c) => c.id === cardId);
     if (!card) return null;
 
@@ -152,7 +158,11 @@ export async function updateCardMastery(cardId, { delta, mastery_score }) {
     await db.write();
     return card;
 }
-export async function getLowMasteryCards({ userId, deckId, threshold = 0 } = {}) {
+export async function getLowMasteryCards({
+    userId,
+    deckId,
+    threshold = 0
+} = {}) {
     const db = await getDb();
     return db.data.flashcards
         .filter((card) => {
@@ -162,41 +172,60 @@ export async function getLowMasteryCards({ userId, deckId, threshold = 0 } = {})
         })
         .sort((a, b) => a.mastery_score - b.mastery_score);
 }
-export async function restoreStarterDecks() {
+export async function restoreStarterDecks(userId) {
     const db = await getDb();
 
-    // Make sure the demo user record exists
-    if (!db.data.users.some((u) => u.id === STARTER_USER.id)) {
-        db.data.users.push({ ...STARTER_USER });
-    }
-
     // Find which starter decks were actually trashed
-    const existingDeckIds = new Set(db.data.decks.map((d) => d.id));
-    const missingDeckIds = new Set();
-    const restoredTitles = [];
+    const existingDeckTitles = new Set(
+        db.data.decks.filter((d) => d.userId === userId).map((d) => d.title)
+    );
 
+    const restoredTitles = [];
+    const restoredDeckIds = new Map();
     for (const starterDeck of STARTER_DECKS) {
-        if (!existingDeckIds.has(starterDeck.id)) {
-            db.data.decks.push({ ...starterDeck });
-            missingDeckIds.add(starterDeck.id);
+        if (!existingDeckTitles.has(starterDeck.title)) {
+            const newDeckId = crypto.randomUUID();
+            db.data.decks.push({
+                ...starterDeck,
+                userId,
+                id: newDeckId
+            });
+            restoredDeckIds.set(starterDeck.title, newDeckId);
+
             restoredTitles.push(starterDeck.title);
         }
     }
 
     // Only insert cards for restored starter decks at mastery_score: 0
-    const existingCardIds = new Set(db.data.flashcards.map((c) => c.id));
+    const existingCardIds = new Set(
+        db.data.flashcards.filter((c) => c.userId === userId).map((c) => c.id)
+    );
     for (const starterCard of STARTER_FLASHCARDS) {
-        if (missingDeckIds.has(starterCard.deckId) && !existingCardIds.has(starterCard.id)) {
-            db.data.flashcards.push({ ...starterCard, mastery_score: 0 });
+        const starterDeck = STARTER_DECKS.find(
+            (deck) => deck.id === starterCard.deckId
+        );
+
+        const deckId = restoredDeckIds.get(starterDeck?.title);
+
+        if (deckId && !existingCardIds.has(starterCard.id)) {
+            db.data.flashcards.push({
+                ...starterCard,
+                mastery_score: 0,
+                userId,
+                deckId,
+                id: crypto.randomUUID()
+            });
         }
     }
-
     if (restoredTitles.length > 0) {
         await db.write();
     }
 
     return {
-        decks: attachCards(db.data.decks, db.data.flashcards),
-        restoredTitles,
+        decks: attachCards(
+            db.data.decks.filter((deck) => deck.userId === userId),
+            db.data.flashcards.filter((card) => card.userId === userId)
+        ),
+        restoredTitles
     };
 }

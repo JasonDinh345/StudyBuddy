@@ -10,6 +10,7 @@ import {
     updateCardMastery,
     getLowMasteryCards,
     restoreStarterDecks,
+    getCardById
 } from "./db.js";
 // Check for a .env file in this folder first; if none exists yet, use the shared backend/.env
 dotenv.config();
@@ -21,9 +22,11 @@ import YAML from "yaml";
 const app = express();
 const PORT = process.env.PORT || 3002;
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
-
+const USER_URL = process.env.USER_URL || "http://localhost:3003";
 app.use(express.json());
-const spec = YAML.parse(fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+const spec = YAML.parse(
+    fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8")
+);
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 
 function requireApiKey(req, res, next) {
@@ -39,13 +42,27 @@ app.get("/health", (req, res) => {
         status: "ok",
         service: "deck-service",
         port: Number(PORT),
-        mode: process.env.AI_MODE || "live",
+        mode: process.env.AI_MODE || "live"
     });
 });
+async function authUser(req) {
+    const response = await fetch(`${USER_URL}/me/`, {
+        headers: {
+            "x-api-key": SERVICE_API_KEY,
+            cookie: req.headers.cookie || ""
+        }
+    });
+    const userData = await response.json();
+    return userData;
+}
 // List all decks with their cards
 app.get("/decks", requireApiKey, async (req, res) => {
     try {
-        const decks = await getAllDecks(req.query.userId);
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
+        const decks = await getAllDecks(userData.user.id);
         res.status(200).json({ decks });
     } catch (err) {
         console.error("GET /decks error:", err);
@@ -56,7 +73,14 @@ app.get("/decks", requireApiKey, async (req, res) => {
 // Must be registered before /decks/:deckId
 app.post("/decks/restore-starter", requireApiKey, async (req, res) => {
     try {
-        const { decks, restoredTitles } = await restoreStarterDecks();
+        const userData = await authUser(req);
+
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
+        const { decks, restoredTitles } = await restoreStarterDecks(
+            userData.user.id
+        );
         const message =
             restoredTitles.length > 0
                 ? `Restored ${restoredTitles.join(", ")} (mastery scores reset to 0).`
@@ -65,7 +89,7 @@ app.post("/decks/restore-starter", requireApiKey, async (req, res) => {
         res.status(200).json({
             message,
             restoredCount: restoredTitles.length,
-            decks,
+            decks
         });
     } catch (err) {
         console.error("POST /decks/restore-starter error:", err);
@@ -75,11 +99,21 @@ app.post("/decks/restore-starter", requireApiKey, async (req, res) => {
 // Get one deck by ID
 app.get("/decks/:deckId", requireApiKey, async (req, res) => {
     try {
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
         const deck = await getDeckById(req.params.deckId);
+
         if (!deck) {
             return res
                 .status(404)
                 .json({ error: `Deck '${req.params.deckId}' was not found.` });
+        }
+        if (deck.userId !== userData.user.id) {
+            return res
+                .status(401)
+                .json({ message: "Not Permitted to Access Deck!" });
         }
         res.status(200).json(deck);
     } catch (err) {
@@ -91,17 +125,25 @@ app.get("/decks/:deckId", requireApiKey, async (req, res) => {
 // Create a new deck with optional initial cards
 app.post("/decks", requireApiKey, async (req, res) => {
     try {
-        const { title, userId, cards } = req.body || {};
+        const { title, cards } = req.body || {};
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
         if (typeof title !== "string" || !title.trim()) {
-            return res
-                .status(400)
-                .json({ error: "Deck title is required and must be a non-empty string." });
+            return res.status(400).json({
+                error: "Deck title is required and must be a non-empty string."
+            });
         }
         if (cards !== undefined && !Array.isArray(cards)) {
             return res.status(400).json({ error: "cards must be an array." });
         }
 
-        const created = await createDeck({ title, userId, cards });
+        const created = await createDeck({
+            title,
+            userId: userData.user.id,
+            cards
+        });
         res.status(201).json(created);
     } catch (err) {
         console.error("POST /decks error:", err);
@@ -113,18 +155,28 @@ app.post("/decks", requireApiKey, async (req, res) => {
 app.put("/decks/:deckId", requireApiKey, async (req, res) => {
     try {
         const { title } = req.body || {};
-        if (typeof title !== "string" || !title.trim()) {
-            return res
-                .status(400)
-                .json({ error: "Deck title is required and must be a non-empty string." });
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
         }
-
-        const updated = await updateDeck(req.params.deckId, { title });
-        if (!updated) {
+        if (typeof title !== "string" || !title.trim()) {
+            return res.status(400).json({
+                error: "Deck title is required and must be a non-empty string."
+            });
+        }
+        const existingDeck = await getDeckById(req.params.deckId);
+        if (!existingDeck) {
             return res
                 .status(404)
                 .json({ error: `Deck '${req.params.deckId}' was not found.` });
         }
+        if (existingDeck.userId !== userData.user.id) {
+            return res
+                .status(401)
+                .json({ message: "Not Permitted to Access Deck!" });
+        }
+        const updated = await updateDeck(req.params.deckId, { title });
+
         res.status(200).json(updated);
     } catch (err) {
         console.error("PUT /decks/:deckId error:", err);
@@ -135,12 +187,27 @@ app.put("/decks/:deckId", requireApiKey, async (req, res) => {
 // Delete a deck and its flashcards
 app.delete("/decks/:deckId", requireApiKey, async (req, res) => {
     try {
-        const deleted = await deleteDeck(req.params.deckId);
-        if (!deleted) {
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
+        const existingDeck = await getDeckById(req.params.deckId);
+        if (!existingDeck) {
             return res
                 .status(404)
                 .json({ error: `Deck '${req.params.deckId}' was not found.` });
         }
+        console.log(existingDeck);
+        console.log(existingDeck.userId);
+        console.log(userData.user.id);
+        console.log(existingDeck.userId == userData.user.id);
+        if (existingDeck.userId !== userData.user.id) {
+            return res
+                .status(401)
+                .json({ message: "Not Permitted to Access Deck!" });
+        }
+        await deleteDeck(req.params.deckId);
+
         res.status(204).send();
     } catch (err) {
         console.error("DELETE /decks/:deckId error:", err);
@@ -152,21 +219,35 @@ app.delete("/decks/:deckId", requireApiKey, async (req, res) => {
 app.post("/decks/:deckId/cards", requireApiKey, async (req, res) => {
     try {
         const { question, answer, mastery_score } = req.body || {};
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
         if (
             typeof question !== "string" ||
             !question.trim() ||
             typeof answer !== "string" ||
             !answer.trim()
         ) {
-            return res
-                .status(400)
-                .json({ error: "Both question and answer must be non-empty strings." });
+            return res.status(400).json({
+                error: "Both question and answer must be non-empty strings."
+            });
         }
-
+        const existingDeck = await getDeckById(req.params.deckId);
+        if (!existingDeck) {
+            return res
+                .status(404)
+                .json({ error: `Deck '${req.params.deckId}' was not found.` });
+        }
+        if (existingDeck.userId !== userData.user.id) {
+            return res
+                .status(401)
+                .json({ message: "Not Permitted to Access Deck!" });
+        }
         const card = await addCardToDeck(req.params.deckId, {
             question,
             answer,
-            mastery_score,
+            mastery_score
         });
         if (!card) {
             return res
@@ -183,16 +264,32 @@ app.post("/decks/:deckId/cards", requireApiKey, async (req, res) => {
 // Query cards below a mastery threshold (used by groq-service tool calls)
 app.get("/cards/low-mastery", requireApiKey, async (req, res) => {
     try {
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
         const threshold =
             req.query.threshold !== undefined ? Number(req.query.threshold) : 0;
         if (Number.isNaN(threshold)) {
-            return res.status(400).json({ error: "threshold must be a valid number." });
+            return res
+                .status(400)
+                .json({ error: "threshold must be a valid number." });
         }
-
+        const existingDeck = await getDeckById(req.query.deckId);
+        if (!existingDeck) {
+            return res
+                .status(404)
+                .json({ error: `Deck '${req.query.deckId}' was not found.` });
+        }
+        if (existingDeck.userId !== userData.user.id) {
+            return res
+                .status(401)
+                .json({ message: "Not Permitted to Access Deck!" });
+        }
         const cards = await getLowMasteryCards({
-            userId: req.query.userId,
+            userId: userData.user.id,
             deckId: req.query.deckId,
-            threshold,
+            threshold
         });
         res.status(200).json({ cards });
     } catch (err) {
@@ -205,25 +302,40 @@ app.get("/cards/low-mastery", requireApiKey, async (req, res) => {
 app.patch("/cards/:cardId", requireApiKey, async (req, res) => {
     try {
         const { delta, mastery_score } = req.body || {};
+        const userData = await authUser(req);
+        if (!userData.authenticated) {
+            return res.status(401).json({ message: "User not Authenticated" });
+        }
         const hasDelta = typeof delta === "number" && !Number.isNaN(delta);
         const hasScore =
             typeof mastery_score === "number" && !Number.isNaN(mastery_score);
 
         if (!hasDelta && !hasScore) {
             return res.status(400).json({
-                error: "Provide a numeric delta (e.g., 1 or -1) or mastery_score (-5 to 5).",
+                error: "Provide a numeric delta (e.g., 1 or -1) or mastery_score (-5 to 5)."
             });
         }
+        const existingCard = await getCardById(req.params.cardId);
+        if (!existingCard) {
+            return res
+                .status(404)
+                .json({ error: `Card '${req.params.cardId}' was not found.` });
+        }
 
+        if (existingCard.userId !== userData.user.id) {
+            return res
+                .status(401)
+                .json({ message: "Not Permitted to Access Card!" });
+        }
         const updated = await updateCardMastery(req.params.cardId, {
             delta: hasDelta ? delta : undefined,
-            mastery_score: hasScore ? mastery_score : undefined,
+            mastery_score: hasScore ? mastery_score : undefined
         });
 
         if (!updated) {
-            return res
-                .status(404)
-                .json({ error: `Flashcard '${req.params.cardId}' was not found.` });
+            return res.status(404).json({
+                error: `Flashcard '${req.params.cardId}' was not found.`
+            });
         }
         res.status(200).json(updated);
     } catch (err) {
@@ -237,7 +349,9 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-    res.status(err.status || 400).json({ error: "Request body is not valid JSON." });
+    res.status(err.status || 400).json({
+        error: "Request body is not valid JSON."
+    });
 });
 
 app.listen(PORT, () => {
