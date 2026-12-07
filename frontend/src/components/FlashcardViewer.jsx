@@ -1,50 +1,55 @@
 export default function FlashcardViewer({
-                                            activeDeckTitle,
-                                            currentCards,
-                                            currentIndex,
-                                            isFlipped,
-                                            animatingBtn,
-                                            onFlip,
-                                            onPrev,
-                                            onNext,
-                                            onMastery,
-                                            remedialLoading = false,
-                                            remedialError = "",
-                                            remedialResult = null,
-                                            remedialSaveMsg = "",
-                                            isSavingRemedial = false,
-                                            struggleNudge = null,
-                                            onDismissNudge,
-                                            onGenerateRemedial,
-                                            onAddRemedialToCurrentDeck,
-                                            onSaveRemedialAsNewDeck,
-                                            onDiscardRemedial,
-                                            isFullscreen = false,
-                                        }) {
+    activeDeckTitle,
+    currentCards,
+    currentIndex,
+    isFlipped,
+    animatingBtn,
+    onFlip,
+    onPrev,
+    onNext,
+    onMastery,
+    remedialLoading = false,
+    remedialError = "",
+    remedialResult = null,
+    remedialSaveMsg = "",
+    isSavingRemedial = false,
+    struggleNudge = null,
+    onDismissNudge,
+    onGenerateRemedial,
+    onAddRemedialToCurrentDeck,
+    onSaveRemedialAsNewDeck,
+    onDiscardRemedial,
+    isFullscreen = false
+}) {
     const currentCard = currentCards[currentIndex];
 
     if (!activeDeckTitle || !currentCard) {
         return (
-            <section className={isFullscreen ? "fullscreen-flashcards" : "card-box viewer-card"}>
+            <section
+                className={
+                    isFullscreen
+                        ? "fullscreen-flashcards"
+                        : "card-box viewer-card"
+                }
+            >
                 <h3>No Flashcards Selected</h3>
                 <p className="subtitle-hint">
-                    Select a deck or generate new flashcards from your notes to start studying.
+                    Select a deck or generate new flashcards from your notes to
+                    start studying.
                 </p>
             </section>
         );
     }
 
     const cardMastery =
-        typeof currentCard.mastery_score === "number" ? currentCard.mastery_score : 0;
+        typeof currentCard.mastery_score === "number"
+            ? currentCard.mastery_score
+            : 0;
     const weakCardCount = currentCards.filter(
         (c) => typeof c.mastery_score === "number" && c.mastery_score < 0
     ).length;
     const masteryClass =
-        cardMastery < 0
-            ? "mastery-low"
-            : cardMastery > 0
-                ? "mastery-high"
-                : "";
+        cardMastery < 0 ? "mastery-low" : cardMastery > 0 ? "mastery-high" : "";
 
     const showNudge =
         struggleNudge !== null && !remedialLoading && !remedialResult;
@@ -52,7 +57,8 @@ export default function FlashcardViewer({
     const nudgeBanner = showNudge && (
         <div className="remedial-nudge" role="status">
             <span>
-                Struggling with this card (Mastery: {struggleNudge.masteryScore})?
+                Struggling with this card (Mastery: {struggleNudge.masteryScore}
+                )?
             </span>
             <div className="remedial-nudge-actions">
                 <button
@@ -95,7 +101,9 @@ export default function FlashcardViewer({
             </div>
             {!isFullscreen && (
                 <div className="fc-action-prompt">
-                    {isFlipped ? "Showing Answer (Space to flip)" : "See answer (Spacebar)"}
+                    {isFlipped
+                        ? "Showing Answer (Space to flip)"
+                        : "See answer (Spacebar)"}
                 </div>
             )}
         </div>
@@ -134,7 +142,8 @@ export default function FlashcardViewer({
             {remedialLoading && (
                 <div className="remedial-panel" role="status">
                     <p className="subtitle-hint">
-                        AI Agent is inspecting weak cards in "{activeDeckTitle}"...
+                        AI Agent is inspecting weak cards in "{activeDeckTitle}
+                        "...
                     </p>
                 </div>
             )}
@@ -146,7 +155,9 @@ export default function FlashcardViewer({
             )}
 
             {remedialSaveMsg && (
-                <p className="restore-status remedial-alert">{remedialSaveMsg}</p>
+                <p className="restore-status remedial-alert">
+                    {remedialSaveMsg}
+                </p>
             )}
 
             {remedialResult && !remedialLoading && (
@@ -158,7 +169,8 @@ export default function FlashcardViewer({
                                 <span className="mock-badge">Mock Mode</span>
                             )}
                             <strong>
-                                Remedial Drill for {remedialResult.deckTitle || activeDeckTitle}
+                                Remedial Drill for{" "}
+                                {remedialResult.deckTitle || activeDeckTitle}
                             </strong>
                         </div>
                         <button
@@ -175,21 +187,31 @@ export default function FlashcardViewer({
                         remedialResult.toolsUsed.length > 0 && (
                             <details className="tools-trace">
                                 <summary>
-                                    How this was produced ({remedialResult.toolsUsed.length} tool{" "}
-                                    {remedialResult.toolsUsed.length === 1 ? "call" : "calls"})
+                                    How this was produced (
+                                    {remedialResult.toolsUsed.length} tool{" "}
+                                    {remedialResult.toolsUsed.length === 1
+                                        ? "call"
+                                        : "calls"}
+                                    )
                                 </summary>
                                 <ul className="tools-trace-list">
-                                    {remedialResult.toolsUsed.map((entry, idx) => (
-                                        <li key={`${entry.tool}-${idx}`}>
-                                            <code>{entry.tool}</code>(
-                                            <code>{JSON.stringify(entry.args)}</code>)
-                                        </li>
-                                    ))}
+                                    {remedialResult.toolsUsed.map(
+                                        (entry, idx) => (
+                                            <li key={`${entry.tool}-${idx}`}>
+                                                <code>{entry.tool}</code>(
+                                                <code>
+                                                    {JSON.stringify(entry.args)}
+                                                </code>
+                                                )
+                                            </li>
+                                        )
+                                    )}
                                 </ul>
                             </details>
                         )}
 
-                    {!remedialResult.cards || remedialResult.cards.length === 0 ? (
+                    {!remedialResult.cards ||
+                    remedialResult.cards.length === 0 ? (
                         <p className="subtitle-hint remedial-empty">
                             {remedialResult.message ||
                                 "No weak cards below 0 in this deck yet!"}
@@ -198,9 +220,13 @@ export default function FlashcardViewer({
                         <>
                             <div className="remedial-cards-list">
                                 {remedialResult.cards.map((card, idx) => (
-                                    <div key={idx} className="remedial-card-item">
+                                    <div
+                                        key={idx}
+                                        className="remedial-card-item"
+                                    >
                                         <p className="remedial-q">
-                                            <strong>Q{idx + 1}:</strong> {card.question}
+                                            <strong>Q{idx + 1}:</strong>{" "}
+                                            {card.question}
                                         </p>
                                         <p className="remedial-a">
                                             <strong>A:</strong> {card.answer}
@@ -255,8 +281,8 @@ export default function FlashcardViewer({
             {remedialLoading
                 ? "Analyzing..."
                 : weakCardCount > 0
-                    ? `Practice Weak Cards (AI · ${weakCardCount})`
-                    : "Practice Weak Cards (AI)"}
+                  ? `Practice Weak Cards (AI · ${weakCardCount})`
+                  : "Practice Weak Cards (AI)"}
         </button>
     );
 
@@ -280,7 +306,9 @@ export default function FlashcardViewer({
             <div className="viewer-header viewer-header-row">
                 <div className="viewer-header-text">
                     <span>Flashcards ({activeDeckTitle})</span>
-                    <span className="subtitle-hint">Review and build knowledge</span>
+                    <span className="subtitle-hint">
+                        Review and build knowledge
+                    </span>
                 </div>
                 {headerButton}
             </div>

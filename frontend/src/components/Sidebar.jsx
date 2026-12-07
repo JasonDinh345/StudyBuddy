@@ -1,9 +1,11 @@
 import { NavLink } from "react-router-dom";
 import logoImg from "../assets/logo.png";
+import { useUser } from "../context/UserContext";
 
 export default function Sidebar({ isOpen, onToggle }) {
-    const getNavClass = ({ isActive }) => `nav-item ${isActive ? "active" : ""}`;
-
+    const getNavClass = ({ isActive }) =>
+        `nav-item ${isActive ? "active" : ""}`;
+    const { user, logout } = useUser();
     return (
         <>
             <button
@@ -17,7 +19,11 @@ export default function Sidebar({ isOpen, onToggle }) {
 
             <aside className={`sidebar ${isOpen ? "open" : "closed"}`}>
                 <div className="sidebar-brand">
-                    <img src={logoImg} alt="StudyBuddy Logo" className="brand-logo-img" />
+                    <img
+                        src={logoImg}
+                        alt="StudyBuddy Logo"
+                        className="brand-logo-img"
+                    />
                 </div>
 
                 <nav className="sidebar-nav" aria-label="Primary navigation">
@@ -30,6 +36,18 @@ export default function Sidebar({ isOpen, onToggle }) {
                     <NavLink to="/timer" className={getNavClass}>
                         Timer
                     </NavLink>
+                    {user ? (
+                        <div className="profile-menu" onClick={logout}>
+                            <div className="nav-item profile-trigger">
+                                {user.username}
+                                <span className="profile-arrow"></span>
+                            </div>
+                        </div>
+                    ) : (
+                        <NavLink to="/login" className={getNavClass}>
+                            Login
+                        </NavLink>
+                    )}
                 </nav>
 
                 <div className="sidebar-footer">

@@ -8,6 +8,7 @@
         "seed": "node backend/decks-service/seed.js",
         "lint:api": "redocly lint backend/api-gateway/openapi.yaml backend/decks-service/openapi.yaml backend/groq-service/openapi.yaml backend/user-service/openapi.yaml"
     },
+    "type": "module",
     "devDependencies": {
         "@redocly/cli": "^2.87.0",
         "concurrently": "^10.0.7"

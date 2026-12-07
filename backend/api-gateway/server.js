@@ -9,9 +9,16 @@ import YAML from "yaml";
 dotenv.config();
 dotenv.config({ path: "../.env" });
 const app = express();
-app.use(cors());
+app.use(
+    cors({
+        origin: process.env.FRONTEND_URL,
+        credentials: true
+    })
+);
 app.use(express.json());
-const spec = YAML.parse(fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8"));
+const spec = YAML.parse(
+    fs.readFileSync(new URL("./openapi.yaml", import.meta.url), "utf8")
+);
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
 const SERVICES = {
@@ -33,9 +40,21 @@ async function forward(res, serviceName, targetPath, options = {}) {
             body:
                 options.body !== undefined
                     ? JSON.stringify(options.body)
-                    : undefined
+                    : undefined,
+            redirect: "manual"
         });
+        const cookies = response.headers.getSetCookie?.() ?? [];
 
+        if (cookies.length > 0) {
+            res.setHeader("Set-Cookie", cookies);
+        }
+        if (response.status >= 300 && response.status < 400) {
+            const location = response.headers.get("location");
+
+            if (location) {
+                return res.redirect(response.status, location);
+            }
+        }
         // Pass 204 No Content through without trying to parse an empty body
         if (response.status === 204) {
             return res.status(204).send();
@@ -52,9 +71,12 @@ async function forward(res, serviceName, targetPath, options = {}) {
         }
 
         return res.status(response.status).json(data);
-    } catch {
+    } catch (error) {
+        console.error("Gateway Error:", error);
+
         return res.status(502).json({
-            error: `The API Gateway could not reach the ${serviceName} service.`
+            error: "The API Gateway could not reach the user service.",
+            details: error.message
         });
     }
 }
@@ -156,14 +178,37 @@ app.patch("/api/cards/:cardId", (req, res) => {
     });
 });
 // user/oauth
-app.get("/api/user/login", (req, res) => {
-    forward(res, "user", "/login");
+app.get("/api/user/google/login", (req, res) => {
+    forward(res, "user", "/google/login");
 });
 
+app.post("/api/user/login", (req, res) => {
+    forward(res, "user", "/login", {
+        body: req.body,
+        method: "POST",
+        cookie: req.headers.cookie
+    });
+});
+app.post("/api/user/register", (req, res) => {
+    forward(res, "user", "/register", {
+        body: req.body,
+        method: "POST",
+        cookie: req.headers.cookie
+    });
+});
 app.get("/api/user/callback", (req, res) => {
-    forward(res, "user", "/callback", { cookie: req.headers.cookie });
-});
+    const query = new URLSearchParams();
 
+    for (const [key, value] of Object.entries(req.query)) {
+        if (typeof value === "string") {
+            query.set(key, value);
+        }
+    }
+
+    forward(res, "user", `/callback?${query.toString()}`, {
+        cookie: req.headers.cookie
+    });
+});
 app.get("/api/user/me", (req, res) => {
     forward(res, "user", "/me", { cookie: req.headers.cookie });
 });
