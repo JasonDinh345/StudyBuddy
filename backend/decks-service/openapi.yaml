@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 info:
-  title: Study Buddy Deck Service API
+  title: StudyBuddy Deck Service API
   version: 1.0.0
   description: Internal API for storing study decks and flashcards.
   

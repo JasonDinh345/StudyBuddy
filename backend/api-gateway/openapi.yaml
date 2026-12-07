@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 info:
-  title: Study Buddy API Gateway
+  title: StudyBuddy API Gateway
   version: 1.0.0
   description: |
     The entry point of study Buddy. This entry point forwards each request to the interal groq service, decks dervice,
