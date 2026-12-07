@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+
+import { UserProvider } from "./context/UserContext.jsx";
 import "./App.css";
 import {
     fetchDecks,
@@ -8,7 +10,7 @@ import {
     restoreStarterDecks,
     generateFlashcardsFromNotes,
     addCardToDeck,
-    generateRemedialCards,
+    generateRemedialCards
 } from "./services/api";
 import Sidebar from "./components/Sidebar";
 import GenerateForm from "./components/GenerateForm";
@@ -16,8 +18,8 @@ import PomodoroTimer from "./components/PomodoroTimer";
 import FlashcardViewer from "./components/FlashcardViewer";
 import DeckList from "./components/DeckList";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Login } from "./pages/Login";
 export default function App() {
-
     const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
         const saved = localStorage.getItem("studybuddy_sidebar_open");
         return saved !== null ? JSON.parse(saved) : true;
@@ -77,7 +79,9 @@ export default function App() {
                     setDecks(loaded);
                     if (loaded.length > 0) {
                         setActiveDeckId((prev) =>
-                            loaded.some((d) => d.id === prev) ? prev : loaded[0].id
+                            loaded.some((d) => d.id === prev)
+                                ? prev
+                                : loaded[0].id
                         );
                     }
                 }
@@ -99,7 +103,10 @@ export default function App() {
     }, []);
 
     useEffect(() => {
-        localStorage.setItem("studybuddy_sidebar_open", JSON.stringify(isSidebarOpen));
+        localStorage.setItem(
+            "studybuddy_sidebar_open",
+            JSON.stringify(isSidebarOpen)
+        );
     }, [isSidebarOpen]);
 
     useEffect(() => {
@@ -109,7 +116,10 @@ export default function App() {
     }, [activeDeckId]);
 
     useEffect(() => {
-        localStorage.setItem("studybuddy_deck_indices", JSON.stringify(deckIndices));
+        localStorage.setItem(
+            "studybuddy_deck_indices",
+            JSON.stringify(deckIndices)
+        );
     }, [deckIndices]);
 
     useEffect(() => {
@@ -150,13 +160,16 @@ export default function App() {
         const timer = setTimeout(() => setRemedialSaveMsg(""), 10000);
         return () => clearTimeout(timer);
     }, [remedialSaveMsg]);
-    const activeDeck = decks.find((d) => d.id === activeDeckId) || decks[0] || null;
+    const activeDeck =
+        decks.find((d) => d.id === activeDeckId) || decks[0] || null;
     const resolvedDeckId = activeDeck ? activeDeck.id : "";
     const resolvedDeckTitle = activeDeck ? activeDeck.title : "";
     const currentCards = activeDeck?.cards || [];
-    const rawIndex = resolvedDeckId ? deckIndices[resolvedDeckId] ?? 0 : 0;
+    const rawIndex = resolvedDeckId ? (deckIndices[resolvedDeckId] ?? 0) : 0;
     const safeIndex =
-        currentCards.length > 0 ? Math.min(rawIndex, currentCards.length - 1) : 0;
+        currentCards.length > 0
+            ? Math.min(rawIndex, currentCards.length - 1)
+            : 0;
 
     function flipCard() {
         if (currentCards.length === 0) return;
@@ -167,10 +180,13 @@ export default function App() {
         if (!resolvedDeckId || currentCards.length === 0) return;
         setIsFlipped(false);
         setDeckIndices((prev) => {
-            const curr = Math.min(prev[resolvedDeckId] ?? 0, currentCards.length - 1);
+            const curr = Math.min(
+                prev[resolvedDeckId] ?? 0,
+                currentCards.length - 1
+            );
             return {
                 ...prev,
-                [resolvedDeckId]: curr > 0 ? curr - 1 : currentCards.length - 1,
+                [resolvedDeckId]: curr > 0 ? curr - 1 : currentCards.length - 1
             };
         });
     }
@@ -179,10 +195,13 @@ export default function App() {
         if (!resolvedDeckId || currentCards.length === 0) return;
         setIsFlipped(false);
         setDeckIndices((prev) => {
-            const curr = Math.min(prev[resolvedDeckId] ?? 0, currentCards.length - 1);
+            const curr = Math.min(
+                prev[resolvedDeckId] ?? 0,
+                currentCards.length - 1
+            );
             return {
                 ...prev,
-                [resolvedDeckId]: curr < currentCards.length - 1 ? curr + 1 : 0,
+                [resolvedDeckId]: curr < currentCards.length - 1 ? curr + 1 : 0
             };
         });
     }
@@ -204,7 +223,7 @@ export default function App() {
             setStruggleNudge({
                 deckId: activeDeck.id,
                 cardId: targetCard.id,
-                masteryScore: nextScore,
+                masteryScore: nextScore
             });
         }
         setDecks((prevDecks) =>
@@ -215,14 +234,17 @@ export default function App() {
                     cards: deck.cards.map((card) =>
                         card.id === targetCard.id
                             ? {
-                                ...card,
-                                mastery_score: Math.max(
-                                    -5,
-                                    Math.min(5, (card.mastery_score || 0) + delta)
-                                ),
-                            }
+                                  ...card,
+                                  mastery_score: Math.max(
+                                      -5,
+                                      Math.min(
+                                          5,
+                                          (card.mastery_score || 0) + delta
+                                      )
+                                  )
+                              }
                             : card
-                    ),
+                    )
                 };
             })
         );
@@ -239,7 +261,7 @@ export default function App() {
                         ...deck,
                         cards: deck.cards.map((card) =>
                             card.id === updatedCard.id ? updatedCard : card
-                        ),
+                        )
                     };
                 })
             );
@@ -272,7 +294,9 @@ export default function App() {
             });
 
             setDecks((prevDecks) => {
-                const remaining = prevDecks.filter((d) => d.id !== deckIdToDelete);
+                const remaining = prevDecks.filter(
+                    (d) => d.id !== deckIdToDelete
+                );
                 if (resolvedDeckId === deckIdToDelete) {
                     setActiveDeckId(remaining[0]?.id || "");
                     setIsFlipped(false);
@@ -318,7 +342,8 @@ export default function App() {
     useEffect(() => {
         function handleKeyDown(e) {
             if (window.location.pathname === "/timer") return;
-            if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+            if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName))
+                return;
             if (currentCards.length === 0) return;
 
             if (e.code === "Space") {
@@ -341,15 +366,7 @@ export default function App() {
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-<<<<<<< HEAD
-    }, [currentIndex, activeDeckTitle, decks, isFlipped]);
-
-    const minutes = Math.floor(timerState.timeLeft / 60);
-    const seconds = timerState.timeLeft % 60;
-    const formattedTime = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-=======
     }, [safeIndex, resolvedDeckId, decks, isFlipped]);
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
 
     function toggleTimer() {
         setTimerState((prev) => ({ ...prev, isRunning: !prev.isRunning }));
@@ -359,7 +376,7 @@ export default function App() {
         setTimerState({
             timeLeft: minutesVal * 60,
             isRunning: false,
-            mode: minutesVal === 25 ? "study" : "rest",
+            mode: minutesVal === 25 ? "study" : "rest"
         });
     }
 
@@ -374,7 +391,8 @@ export default function App() {
         setStatusMsg("Sending notes to API Gateway...");
 
         try {
-            const generatedCards = await generateFlashcardsFromNotes(notesInput);
+            const generatedCards =
+                await generateFlashcardsFromNotes(notesInput);
             if (generatedCards.length === 0) {
                 setStatusMsg(
                     "Error: Groq returned no valid flashcards. Try adding more detail to your notes."
@@ -496,119 +514,94 @@ export default function App() {
         onGenerateRemedial: handleGenerateRemedial,
         onAddRemedialToCurrentDeck: handleAddRemedialToCurrentDeck,
         onSaveRemedialAsNewDeck: handleSaveRemedialAsNewDeck,
-        onDiscardRemedial: handleDiscardRemedial,
+        onDiscardRemedial: handleDiscardRemedial
     };
     return (
         <BrowserRouter>
-            <div className="app-layout">
-                <Sidebar
-                    isOpen={isSidebarOpen}
-                    onToggle={() => setIsSidebarOpen((prev) => !prev)}
-                />
+            <UserProvider>
+                <div className="app-layout">
+                    <Sidebar
+                        isOpen={isSidebarOpen}
+                        onToggle={() => setIsSidebarOpen((prev) => !prev)}
+                    />
 
-                <main className="main-content">
-                    <Routes>
-                        <Route
-                            path="/"
-                            element={
-                                <div className="dashboard-grid">
-                                    <div className="top-row">
-                                        <GenerateForm
-                                            notesInput={notesInput}
-                                            onNotesChange={setNotesInput}
-                                            onSubmit={handleGenerateFlashcards}
-                                            isGenerating={isGenerating}
-                                            statusMsg={statusMsg}
-                                        />
+                    <main className="main-content">
+                        <Routes>
+                            <Route
+                                path="/"
+                                element={
+                                    <div className="dashboard-grid">
+                                        <div className="top-row">
+                                            <GenerateForm
+                                                notesInput={notesInput}
+                                                onNotesChange={setNotesInput}
+                                                onSubmit={
+                                                    handleGenerateFlashcards
+                                                }
+                                                isGenerating={isGenerating}
+                                                statusMsg={statusMsg}
+                                            />
 
-<<<<<<< HEAD
-                            <section className="card-box timer-card">
-                                <h3>Timer</h3>
-                                <div className="timer-display">{formattedTime}</div>
-                                <div className="timer-controls">
-                                    <button onClick={toggleTimer} className="icon-btn">
-                                        {timerState.isRunning ? "❚❚" : "▶"}
-                                    </button>
-                                    <button onClick={() => resetTimer(timerState.mode === "study" ? 25 : 5)} className="icon-btn">
-                                        ↻
-                                    </button>
-                                </div>
-                                <div className="timer-mode-buttons">
-                                    <button onClick={() => resetTimer(25)} className={`mode-btn ${timerState.timeLeft === 1500 ? "active-mode" : ""}`}>Study (25m)</button>
-                                    <button onClick={() => resetTimer(5)} className={`mode-btn ${timerState.timeLeft === 300 ? "active-mode" : ""}`}>Rest (5m)</button>
-                                </div>
-                            </section>
-                        </div>
-=======
-                                        <PomodoroTimer
-                                            timerState={timerState}
-                                            onToggle={toggleTimer}
-                                            onReset={resetTimer}
-                                        />
+                                            <PomodoroTimer
+                                                timerState={timerState}
+                                                onToggle={toggleTimer}
+                                                onReset={resetTimer}
+                                            />
+                                        </div>
+
+                                        <div className="bottom-row">
+                                            <FlashcardViewer
+                                                {...flashcardViewerProps}
+                                            />
+
+                                            <DeckList
+                                                decks={decks}
+                                                activeDeckId={resolvedDeckId}
+                                                isLoadingDecks={isLoadingDecks}
+                                                decksError={decksError}
+                                                isRestoring={isRestoring}
+                                                restoreMsg={restoreMsg}
+                                                onSelectDeck={selectDeck}
+                                                onDeleteDeck={handleDeleteDeck}
+                                                onRestoreStarterDecks={
+                                                    handleRestoreStarterDecks
+                                                }
+                                            />
+                                        </div>
                                     </div>
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
+                                }
+                            />
 
-                                    <div className="bottom-row">
-                                        <FlashcardViewer {...flashcardViewerProps} />
+                            <Route
+                                path="/flashcards"
+                                element={
+                                    <FlashcardViewer
+                                        {...flashcardViewerProps}
+                                        isFullscreen
+                                    />
+                                }
+                            />
 
-
-
-<<<<<<< HEAD
-                {activeTab === "timer" && (
-                    <div className="fullscreen-timer">
-                        <h2>Focus Timer</h2>
-                        <div className="big-timer-display">{formattedTime}</div>
-                        <div className="timer-controls big-controls">
-                            <button onClick={toggleTimer} className="primary-btn">
-                                {timerState.isRunning ? "Pause" : "Start"}
-                            </button>
-                            <button onClick={() => resetTimer(25)} className="nav-action-btn">Reset (25m)</button>
-                            <button onClick={() => resetTimer(5)} className="nav-action-btn">Rest (5m)</button>
-                        </div>
-                    </div>
-                )}
-            </main>
-        </div>
-=======
-                                        <DeckList
-                                            decks={decks}
-                                            activeDeckId={resolvedDeckId}
-                                            isLoadingDecks={isLoadingDecks}
-                                            decksError={decksError}
-                                            isRestoring={isRestoring}
-                                            restoreMsg={restoreMsg}
-                                            onSelectDeck={selectDeck}
-                                            onDeleteDeck={handleDeleteDeck}
-                                            onRestoreStarterDecks={handleRestoreStarterDecks}
-                                        />
-                                    </div>
-                                </div>
-                            }
-                        />
-
-                        <Route
-                            path="/flashcards"
-                            element={
-                                <FlashcardViewer {...flashcardViewerProps} isFullscreen/>}/>
-
-
-                        <Route
-                            path="/timer"
-                            element={
-                                <PomodoroTimer
-                                    timerState={timerState}
-                                    onToggle={toggleTimer}
-                                    onReset={resetTimer}
-                                    isFullscreen
-                                />
-                            }
-                        />
-
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </main>
-            </div>
+                            <Route
+                                path="/timer"
+                                element={
+                                    <PomodoroTimer
+                                        timerState={timerState}
+                                        onToggle={toggleTimer}
+                                        onReset={resetTimer}
+                                        isFullscreen
+                                    />
+                                }
+                            />
+                            <Route path="/login" element={<Login />} />
+                            <Route
+                                path="*"
+                                element={<Navigate to="/" replace />}
+                            />
+                        </Routes>
+                    </main>
+                </div>
+            </UserProvider>
         </BrowserRouter>
->>>>>>> b400093d76cc38ec239d90f90a454ecc53df5002
     );
 }

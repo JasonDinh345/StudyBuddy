@@ -14,7 +14,7 @@ export async function findOrCreateGoogleUser(userData) {
 
     if (!user) {
         user = {
-            id: randomUUID(),
+            id: crypto.randomUUID(),
             googleId: userData.googleId,
             email: userData.email,
             username: userData.username
@@ -28,6 +28,16 @@ export async function findOrCreateGoogleUser(userData) {
     return user;
 }
 
-export async function findUserById(id) {
+export function findUserById(id) {
     return db.data.users.find((u) => u.id === id);
+}
+export function findUserByEmail(email) {
+    return db.data.users.find((u) => u.email === email);
+}
+export async function createUser(userData) {
+    const user = { ...userData, id: crypto.randomUUID() };
+    db.data.users.push(user);
+
+    await db.write();
+    return user;
 }
