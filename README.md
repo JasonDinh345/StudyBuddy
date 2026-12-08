@@ -22,23 +22,23 @@ AI study tutor that looks up the exact cards you keep missing & builds targeted 
 
 | Feature | Priority | Status | Notes                                                                                                                                                                                        |
 | :--- | :--- | :--- |:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Flashcard Viewer & 3-Page Layout (`/`, `/flashcards`, `/timer`) | Core (MVP) | **Implemented** | Split into modular React components (`Sidebar`, `GenerateForm`, `PomodoroTimer`, `FlashcardViewer`, `DeckList`) with keyboard shortcuts (`Space`, `1` (correct), `2` (incorrect), `←`, `→`). |
+| Flashcard Viewer & 4-Page Layout (`/`, `/flashcards`, `/timer`, `/login`) | Core (MVP) | **Implemented** | Split into modular React components (`Sidebar`, `GenerateForm`, `PomodoroTimer`, `FlashcardViewer`, `DeckList`, `Login`) with keyboard shortcuts (`Space`, `1` (correct), `2` (incorrect), `←`, `→`). |
 | Per-Card Mastery (`-5` to `5`) & Full Deck CRUD | Core (MVP) | **Implemented** | Moved from Phase II `localStorage` into `decks-service` (`lowdb`). Includes create, view, rename, drag to trash delete, and starter-deck restore.                                            |
 | Pomodoro Study (`25m`) & Rest (`5m`) Timer | Core (MVP) | **Implemented** | Saves timer state across refreshes and flashes red warnings at 15, 10, and 5 minutes left.                                                                                                   |
 | AI Flashcard Generator from Notes | Core (MVP) | **Implemented** | Sends pasted notes through the gateway to `groq-service`, checks for empty/oversized input (`400`), validates the JSON cards, and supports `AI_MODE=mock`.                                   |
 | Agentic Remedial Study (`getDeckDetails` + `getLowMasteryCards`) | Core (Phase III) | **Implemented** | Two-tool Groq AI agent in `groq-service` that calls `decks-service` over HTTP (`x-api-key`), grounds every drill card to a real `sourceCardId`, and displays a `toolsUsed` trace.            |
-| Google OAuth 2.0 Sign-In (`user-service`) | Core (External Non-AI API) | **Partially Implemented** | OAuth routes, session handling, and `openapi.yaml` are in `backend/user-service` (`3003`); final startup and gateway redirect integration finishing for the Dec 9 feature freeze.            |
+| Google OAuth 2.0 & Email/Password Auth (`user-service`) | Core (External Non-AI API) | **Implemented** | Full Google OAuth 2.0 login (`/api/user/google/login`, `/api/user/callback`), email/password registration & login (`bcrypt`), Express sessions (`connect.sid`), seeded demo account, and per-user deck isolation. |
 | PDF File Upload for Notes | Optional | **Deferred** | Dropped so the team could focus on microservices stability, full CRUD, OpenAPI docs, and the AI agent.                                                                                       |
 
 ### Phase II Feedback Response
 
-| Phase I / Phase II Feedback | How We Addressed It |
-| :--- | :--- |
-| Name the exact tools the AI agent calls to read weak cards. | Built two real tools (`getDeckDetails` and `getLowMasteryCards`) in `groq-service` that call `decks-service` over HTTP with `x-api-key` and return a `toolsUsed` trace in the UI. |
-| Break up the large single-file `App.jsx`. | Split `App.jsx` into `Sidebar`, `GenerateForm`, `PomodoroTimer`, `FlashcardViewer`, `DeckList`, and `services/api.js`, and added React Router (`/`, `/flashcards`, `/timer`). |
-| Put all public routes under `/api/*` behind one gateway. | Routed every React API call through `backend/api-gateway` (`port 3000`) under `/api/*`. React never talks to internal services directly. |
-| Store mastery scores per card in a real database instead of per deck in `localStorage`. | Built `decks-service` with `lowdb`, tracking `mastery_score` (`-5` to `5`) per card and seeding 4 starter decks (20 cards). |
-| Remove template instructions from docs. | Cleaned out all prompt/template text from our sprint reports and this README. |
+| Phase I / Phase II Feedback | How We Addressed It                                                                                                                                                                    |
+| :--- |:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Name the exact tools the AI agent calls to read weak cards. | Built two real tools (`getDeckDetails` and `getLowMasteryCards`) in `groq-service` that call `decks-service` over HTTP with `x-api-key` and return a `toolsUsed` trace in the UI.      |
+| Break up the large single-file `App.jsx`. | Split `App.jsx` into `Sidebar`, `GenerateForm`, `PomodoroTimer`, `FlashcardViewer`, `DeckList`, and `services/api.js`, and added React Router (`/`, `/flashcards`, `/timer`, `/login`). |
+| Put all public routes under `/api/*` behind one gateway. | Routed every React API call through `backend/api-gateway` (`port 3000`) under `/api/*`. React never talks to internal services directly.                                               |
+| Store mastery scores per card in a real database instead of per deck in `localStorage`. | Built `decks-service` with `lowdb`, tracking `mastery_score` (`-5` to `5`) per card and seeding 4 starter decks (20 cards).                                                            |
+| Remove template instructions from docs. | Cleaned out all prompt/template text from our sprint reports and this README.                                                                                                          |
 
 ---
 
@@ -46,13 +46,13 @@ AI study tutor that looks up the exact cards you keep missing & builds targeted 
 
 ### Service Catalog
 
-| Service | Port | Single Responsibility                                                                                                   | Data Owned | Services / APIs Called | Primary Owner                  |
-| :--- | :--- |:------------------------------------------------------------------------------------------------------------------------| :--- | :--- |:-------------------------------|
-| **React Frontend** (`frontend/`) | `5173` | 3 page React app (`Dashboard`, `Flashcards`, `Timer`), keyboard shortcuts, drag to trash, AI trace panel                | UI preferences in `localStorage` (sidebar toggle, timer state, active card index) | API Gateway (`http://localhost:3000/api/*`) only | David Mwaura & Salima Hafurova |
-| **API Gateway** (`backend/api-gateway`) | `3000` | Single entry point for React; adds `x-api-key`, forwards `/api/*` requests, runs `/api/health`, serves public `/docs`   | None | `groq-service` (`3001`), `decks-service` (`3002`), `user-service` (`3003`) | Jason Dinh & Salima Hafurova   |
-| **AI Agent Service** (`backend/groq-service`) | `3001` | Turns study notes into flashcards and runs the 2-tool remedial agent with guardrails and `AI_MODE=mock`                 | None | Groq Cloud API (`HTTPS`), `decks-service` (`HTTP + x-api-key`) | Salima Hafurova & Jason Dinh   |
-| **Decks Service** (`backend/decks-service`) | `3002` | Full CRUD for decks and flashcards, per-card mastery updates (`-5` to `5`), low-mastery filtering, starter-deck restore | `backend/decks-service/data/db.json` (`decks`, `flashcards`, demo `users`) | None | Salima Hafurova & Jason Dinh               |
-| **User Service** (`backend/user-service`) | `3003` | Google OAuth 2.0 sign-in and Express session cookies (`connect.sid`)                                                    | `backend/user-service/data/db.json` (`users`) | Google OAuth 2.0 & UserInfo API (`HTTPS`, external non-AI API) | Jason Dinh                     |
+| Service | Port | Single Responsibility | Data Owned | Services / APIs Called                                                       | Primary Owner |
+| :--- | :--- |:------------------------------------------------------------------------------------------------------------------------| :--- |:-----------------------------------------------------------------------------|:-------------------------------|
+| **React Frontend** (`frontend/`) | `5173` | 4 page React app (`Dashboard`, `Flashcards`, `Timer`, `Login`), keyboard shortcuts, drag to trash, AI trace panel       | UI preferences in `localStorage` (sidebar toggle, timer state, active card index) | API Gateway (`http://localhost:3000/api/*`) only                             | David Mwaura & Salima Hafurova |
+| **API Gateway** (`backend/api-gateway`) | `3000` | Single entry point for React; adds `x-api-key`, forwards `/api/*` requests, runs `/api/health`, serves public `/docs`   | None | `groq-service` (`3001`), `decks-service` (`3002`), `user-service` (`3003`)   | Jason Dinh & Salima Hafurova   |
+| **AI Agent Service** (`backend/groq-service`) | `3001` | Turns study notes into flashcards and runs the 2-tool remedial agent with guardrails and `AI_MODE=mock`                 | None | Groq Cloud API (`HTTPS`), `decks-service` (`HTTP + x-api-key`)               | Salima Hafurova & Jason Dinh   |
+| **Decks Service** (`backend/decks-service`) | `3002` | Full CRUD for decks and flashcards, per-card mastery updates (`-5` to `5`), low-mastery filtering, starter-deck restore | `backend/decks-service/data/db.json` (`decks`, `flashcards`, demo `users`) | `user-service` (`HTTP + x-api-key + cookie`, `GET /me` session verification) | Salima Hafurova & Jason Dinh               |
+| **User Service** (`backend/user-service`) | `3003` | Google OAuth 2.0 sign-in, email/password auth (bcrypt), and Express session cookies (connect.sid)| `backend/user-service/data/db.json` (`users`) | Google OAuth 2.0 & UserInfo API (`HTTPS`, external non-AI API)               | Jason Dinh                     |
 
 ### Microservices Architecture Diagram
 ![StudyBuddy Microservices Architecture](docs/diagrams/architecture.png)
@@ -106,7 +106,21 @@ directly all cross-service data sharing goes through HTTP API's.
 
 | Entity | Fields |
 | :--- | :--- |
-| **users** | `id` (UUID), `googleId` (Google account `sub` ID), `email` (string), `username` (string) |
+| **users** | `id` (UUID or `user_demo_1`), `username` (string), `email` (string), `password` (bcrypt hash, email/password users), `googleId` (Google `sub` ID, OAuth users) |
+
+**Sample Record (`backend/user-service/seed.js` — password hashed with `bcrypt`):**
+```json
+{
+  "users": [
+    {
+      "id": "user_demo_1",
+      "username": "DemoStudent",
+      "email": "demo@studybuddy.edu",
+      "password": "$2b$10$<bcrypt-hash>"
+    }
+  ]
+}
+```
 
 ### Why We Chose `lowdb` & How We Would Scale to Production
 We switched from local MySQL (Sprint 1) to **`lowdb`** (Sprint 2) so anyone cloning repo can run `npm run seed` & 
@@ -137,7 +151,9 @@ and foreign keys (`ON DELETE CASCADE`); none of the Express routes or frontend c
 | `PATCH` | `/api/cards/:cardId` | `decks-service` | Update a card's `mastery_score` using `delta` or an exact number (`200`, `400`, `404`) |
 | `POST` | `/api/groq/generate-flashcards` | `groq-service` | Generate flashcards from pasted notes (`200`, `400`, `429`, `503`) |
 | `POST` | `/api/groq/low-mastery/:deckID` | `groq-service` | Run the 2-tool AI agent to create remedial practice cards (`200`, `400`, `404`, `429`, `503`) |
-| `GET` | `/api/user/login` | `user-service` | Start Google OAuth 2.0 login (`302` redirect) |
+| `GET` | `/api/user/google/login` | `user-service` | Start Google OAuth 2.0 login (`302` redirect, `503` if Google OAuth not configured) |
+| `POST` | `/api/user/login` | `user-service` | Sign in with email and password and set `connect.sid` session cookie (`200`, `400`, `401`, `409`) |
+| `POST` | `/api/user/register` | `user-service` | Register a new email/password account and start a session (`201`, `400`, `409`) |
 | `GET` | `/api/user/callback` | `user-service` | Finish Google OAuth login and start a session (`302` redirect) |
 | `GET` | `/api/user/me` | `user-service` | Check who is currently signed in (`200`, `401`) |
 | `POST` | `/api/user/logout` | `user-service` | Log out and clear the session cookie (`200`, `500`) |
@@ -154,7 +170,9 @@ When a student clicks **Practice Weak Cards (AI)**, the API Gateway forwards `PO
 file; instead, its two tool handlers make authenticated HTTP requests to `decks-service` (`3002`) calling 
 `GET /decks/:deckId` for deck context and `GET /cards/low-mastery?deckId=:deckId&threshold=-1` for cards with 
 `mastery_score <= -2`—and combine those results into new remedial drill cards.
-
+In addition, every authenticated request to decks-service (3002) performs an internal service-to-service call to 
+user-service (GET /me with x-api-key and the forwarded connect.sid cookie) to verify the active user session and scope 
+decks strictly to that user.
 ### OpenAPI Lint Result (`npm run lint:api`)
 ```text
 > studybuddy@1.0.0 lint:api
@@ -243,20 +261,20 @@ personal information into the notes box.
 ```bash
 npm run install-all
 ```
-*(If running on a fresh clone before `user-service` updates root `install-all`, also run `npm --prefix backend install` 
-so shared Swagger UI packages are installed.)*
 
 ### 2. Set Up Environment Variables
 Copy each `.env.example` to `.env` in its folder (or put shared variables in `backend/.env` w/o `PORT`):
 
-| File | Variables & Defaults |
-| :--- | :--- |
-| `frontend/.env.example` | `VITE_API_URL=http://localhost:3000` |
-| `backend/api-gateway/.env.example` | `PORT=3000`, `SERVICE_API_KEY=tcss460-secret`, `GROQ_URL=http://localhost:3001`, `DECKS_URL=http://localhost:3002`, `USER_URL=http://localhost:3003` |
-| `backend/groq-service/.env.example` | `PORT=3001`, `SERVICE_API_KEY=tcss460-secret`, `GROQ_API_KEY=your_groq_api_key_here`, `GROQ_MODEL=openai/gpt-oss-20b`, `AI_MODE=mock`, `DECKS_URL=http://localhost:3002` |
-| `backend/decks-service/.env.example` | `PORT=3002`, `SERVICE_API_KEY=tcss460-secret` |
-
-*(No login is required to test the main app `decks-service` uses seeded demo account `user_demo_1` by default.)*
+| File | Variables & Defaults                                                                                                                                                                                           |
+| :--- |:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `frontend/.env.example` | `VITE_API_URL=http://localhost:3000`                                                                                                                                                                           |
+| `backend/api-gateway/.env.example` | `PORT=3000`, `SERVICE_API_KEY=tcss460-secret`, `GROQ_URL=http://localhost:3001`, `DECKS_URL=http://localhost:3002`, `USER_URL=http://localhost:3003`, `FRONTEND_URL=http://localhost:5173`                     |
+| `backend/groq-service/.env.example` | `PORT=3001`, `SERVICE_API_KEY=tcss460-secret`, `GROQ_API_KEY=your_groq_api_key_here`, `GROQ_MODEL=openai/gpt-oss-20b`, `AI_MODE=mock`, `DECKS_URL=http://localhost:3002`                                       |
+| `backend/decks-service/.env.example` | `PORT=3002`, `SERVICE_API_KEY=tcss460-secret`, `USER_URL=http://localhost:3003`|
+| `backend/user-service/.env.example` | `PORT=3003`, `SERVICE_API_KEY=tcss460-secret`, `SESSION_SECRET=studybuddy-dev-secret`, `GATEWAY_URL=http://localhost:3000`, `FRONTEND_URL=http://localhost:5173`, `GOOGLE_CLIENT_ID=` *(optional)*, `GOOGLE_CLIENT_SECRET=` *(optional)* |
+*(Graders do not need Google OAuth credentials to test the app: run npm run seed and sign in on /login with the seeded 
+demo account demo@studybuddy.edu / studybuddy123, or register a new email/password account. If user-service is stopped, 
+the Pomodoro timer at /timer still remains accessible.)*
 
 ### 3. Seed the Database & Start All Services
 ```bash
@@ -272,8 +290,8 @@ npm start
 * **User Service:** `http://localhost:3003` (`/health`, `/docs`)
 
 ### How to Test the Main Features
-1. Go to `http://localhost:5173`, 4 starter decks (`Java Collections`, `Python Syntax`, `Client/Server Programming`, 
-`OS Basics`) load from `decks-service`.
+1. Go to http://localhost:5173, sign in with demo@studybuddy.edu / studybuddy123 (or click Sign in w/ Google if 
+configured), and 4 starter decks (Java Collections, Client/Server Programming, OS Basics,  Python Syntax) load from decks-service.
 2. Click a card or press `Space` to flip it, press `1` (`+1`) or `2` (`-1`) to grade mastery, & refresh page 
 (`Cmd+R` / `Ctrl+R`) to confirm score saved to `lowdb`.
 3. Drag any deck onto the trash can icon to delete it (`DELETE /api/decks/:id`), then click **Restore Starter Decks** 
@@ -287,22 +305,26 @@ the tool trace, then save or discard the drill cards.
 
 ## 7. Testing
 
-All 10 tests were run against the live microservices (`AI_MODE=mock`) through the API Gateway (`http://localhost:3000`), 
-except Test 7 which directly checks internal `x-api-key` protection on `decks-service`:
+All 12 tests were run against the live microservices (`AI_MODE=mock`) through the API Gateway (`http://localhost:3000`).
+Because deck and remedial AI routes require an authenticated session, Test 1 signs in with the seeded demo account and
+saves the `connect.sid` cookie (`curl -c cookies.txt`), which subsequent tests send via `-b cookies.txt`.
+(In Swagger UI at `http://localhost:3000/docs`, run `POST /api/user/login` once first so the browser stores
+`connect.sid` for all "Try it out" requests.)
 
 | # | Test Case | Request | Expected | Actual | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | List seeded decks (Read) | `GET http://localhost:3000/api/decks` | `200 OK` with seeded decks & cards | `HTTP 200` with all seeded decks | **PASS** |
-| 2 | Create deck (Create) | `POST http://localhost:3000/api/decks` `{"title":"Test Deck","cards":[{"question":"Q1","answer":"A1"}]}` | `201 Created` with new UUID `id` | `HTTP 201` (`id: 5f6962c8-4a91-4820-a3af-16519b270ebf`) | **PASS** |
-| 3 | Rename deck (Update) | `PUT http://localhost:3000/api/decks/<id>` `{"title":"Renamed Test Deck"}` | `200 OK` with updated title | `HTTP 200` | **PASS** |
-| 4 | Update card mastery (Patch) | `PATCH http://localhost:3000/api/cards/os-2` `{"delta":0}` | `200 OK` with clamped `mastery_score` | `HTTP 200` | **PASS** |
-| 5 | Delete deck (Delete) | `DELETE http://localhost:3000/api/decks/<id>` | `204 No Content` (empty body) | `HTTP 204` | **PASS** |
-| 6 | Blank title validation (`400`) | `POST http://localhost:3000/api/decks` `{"title":"   "}` | `400 Bad Request` error JSON | `HTTP 400` `{"error":"Deck title is required and must be a non-empty string."}` | **PASS** |
-| 7 | Missing internal `x-api-key` (`401`) | `GET http://localhost:3002/decks` (direct, no key header) | `401 Unauthorized` | `HTTP 401` `{"error":"Missing or invalid x-api-key header."}` | **PASS** |
-| 8 | Missing deck ID (`404`) | `GET http://localhost:3000/api/decks/nonexistent-id-999` | `404 Not Found` | `HTTP 404` `{"error":"Deck 'nonexistent-id-999' was not found."}` | **PASS** |
-| 9 | AI Agent remedial run (`AI_MODE=mock`) | `POST http://localhost:3000/api/groq/low-mastery/deck-os` | `200 OK` with grounded cards + 2 `toolsUsed` | `HTTP 200`, 3 drill cards (`sourceCardId: "os-2"`), `toolsUsed: [getDeckDetails, getLowMasteryCards]`, `mock: true` | **PASS** |
-| 10 | Stopped service (`502`) | `GET http://localhost:3000/api/user/me` (with `user-service` stopped) | `502 Bad Gateway` while other routes keep working | `HTTP 502` `{"error":"The API Gateway could not reach the user service."}` | **PASS** |
-
+| 1 | Demo login & session cookie | `POST http://localhost:3000/api/user/login` `{"email":"demo@studybuddy.edu","password":"studybuddy123"}` (with `-c cookies.txt`) | `200 OK` with `Set-Cookie: connect.sid` | `HTTP 200` `{"message":"Successful Login"}` + `connect.sid` cookie saved | **PASS** |
+| 2 | Unauthenticated deck request (`401`) | `GET http://localhost:3000/api/decks` (no session cookie) | `401 Unauthorized` | `HTTP 401` `{"error":"User not Authenticated"}` | **PASS** |
+| 3 | List seeded decks (Read) | `GET http://localhost:3000/api/decks` (`-b cookies.txt`) | `200 OK` with seeded decks & cards | `HTTP 200` with all seeded decks | **PASS** |
+| 4 | Create deck (Create) | `POST http://localhost:3000/api/decks` (`-b cookies.txt`) `{"title":"Test Deck","cards":[{"question":"Q1","answer":"A1"}]}` | `201 Created` with new UUID `id` | `HTTP 201` (`id: cd65fe3d-c003-432d-b27e-dcd43f3fa916`) | **PASS** |
+| 5 | Rename deck (Update) | `PUT http://localhost:3000/api/decks/<id>` (`-b cookies.txt`) `{"title":"Renamed Test Deck"}` | `200 OK` with updated title | `HTTP 200` | **PASS** |
+| 6 | Update card mastery (Patch) | `PATCH http://localhost:3000/api/cards/os-2` (`-b cookies.txt`) `{"delta":0}` | `200 OK` with clamped `mastery_score` | `HTTP 200` | **PASS** |
+| 7 | Delete deck (Delete) | `DELETE http://localhost:3000/api/decks/<id>` (`-b cookies.txt`) | `204 No Content` (empty body) | `HTTP 204` | **PASS** |
+| 8 | Blank title validation (`400`) | `POST http://localhost:3000/api/decks` (`-b cookies.txt`) `{"title":"   "}` | `400 Bad Request` error JSON | `HTTP 400` `{"error":"Deck title is required and must be a non-empty string."}` | **PASS** |
+| 9 | Missing internal `x-api-key` (`401`) | `GET http://localhost:3002/decks` (direct to `decks-service`, no key header) | `401 Unauthorized` | `HTTP 401` `{"error":"Missing or invalid x-api-key header."}` | **PASS** |
+| 10 | Missing deck ID (`404`) | `GET http://localhost:3000/api/decks/nonexistent-id-999` (`-b cookies.txt`) | `404 Not Found` | `HTTP 404` `{"error":"Deck 'nonexistent-id-999' was not found."}` | **PASS** |
+| 11 | AI Agent remedial run (`AI_MODE=mock`) | `POST http://localhost:3000/api/groq/low-mastery/deck-os` (`-b cookies.txt`) | `200 OK` with grounded cards + 2 `toolsUsed` | `HTTP 200`, 3 drill cards (`sourceCardId: "os-2"`), `toolsUsed: [getDeckDetails, getLowMasteryCards]`, `mock: true` | **PASS** |
+| 12 | Stopped service (`502`) | `GET http://localhost:3000/api/user/me` (with `user-service` stopped) | `502 Bad Gateway` while other routes keep working | `HTTP 502` `{"error":"API Gateway could not reach the user service.","details":"fetch failed"}` | **PASS** |
 ---
 
 ## 8. Team
@@ -328,8 +350,9 @@ checked with `npm run lint:api`, and verified with `curl` tests. All application
 helpers, seed data, and testing were built and verified by the team.
 
 ### Final Sprint Review (Sprint 3: Dec 5 – Dec 11)
-* **Team Status:** 🟡 At risk: Core app (`api-gateway`, `decks-service`, `groq-service`, React UI, OpenAPI lint, tests,
-and docs) is working, while final `user-service` startup/OAuth fixes are wrapping up before the Wed Dec 9 feature freeze.
+* **Team Status:** 🟢 On track: All four backend services (api-gateway, groq-service, decks-service, user-service with 
+Google OAuth + email/password auth), React frontend, OpenAPI lint, diagrams, and tests are complete; finalizing slides
+and demo video.
 * **Check-in Requested?** No.
 * **Sprint Goal:** Get all four `openapi.yaml` files passing `npm run lint:api` with zero errors, finish `user-service` 
 (Google OAuth), run and document 8+ API tests, complete the 8 section README + diagrams, and record the 8–10 minute 
@@ -338,19 +361,21 @@ demo video.
     * `api-gateway` (`3000`): Working & Documented
     * `groq-service` (`3001`): Working & Documented
     * `decks-service` (`3002`): Working & Documented
-    * `user-service` (`3003`): Documented (`openapi.yaml` valid); final implementation finishing for Dec 9 freeze
-* **Summary of Progress:** Fixed broken frontend merge conflicts on `main` (`86cbd5a`), added root `redocly.yaml` and 
-`npm run lint:api` passing all 4 specs with 0 errors (`82cde77`), ran 10 passing `curl` tests, created both diagrams, 
-and updated `README.md`.
+    * `user-service` (`3003`): Working & Documented
+* **Summary of Progress:** Fixed broken frontend merge conflicts on `main` (`86cbd5a`), added root `redocly.yaml` and
+  `npm run lint:api` passing all 4 specs with 0 errors (`82cde77`), completed `user-service` (Google OAuth 2.0,
+  email/password `bcrypt` auth, Express sessions, and `decks-service` session verification), synced gateway OpenAPI auth
+  docs, ran all 12 passing `curl` tests, updated both diagrams, and finalized `README.md`.
 * **Backlog Status:**
-    * *Completed:* OpenAPI specs + Swagger UI `/docs`, `npm run lint:api`, 10 documented tests, both diagrams, final 8 
-section README.
-    * *In Progress:* Finishing `user-service` startup & OAuth redirects, fresh clone install check, slide deck, and 
-demo video.
-* **Who Did What:** Salima resolved frontend merge conflicts, configured root Redocly linting, fixed 
-`groq-service/openapi.yaml` examples, ran all 10 API tests, built both diagrams, and wrote the final README; 
-David authored the `openapi.yaml` files and Swagger UI setup, video + presentation; Jason worked on `user-service` 
-Google OAuth integration.
+  * *Completed:* All 4 microservices (`api-gateway`, `groq-service`, `decks-service`, `user-service`), OpenAPI specs +
+    Swagger UI `/docs`, `npm run lint:api`, 12 documented tests, both diagrams, and final 8-section README.
+  * *In Progress:* Fresh-clone install verification, slide deck (`docs/activerecall_slides.pdf`), and demo video
+    (`docs/activerecall_demo.mp4`).
+* **Who Did What:** Salima resolved frontend merge conflicts, configured root Redocly linting, fixed
+  `groq-service/openapi.yaml` examples, synced gateway OpenAPI session auth, ran all 12 API tests, updated both diagrams,
+  and wrote the final README; Jason completed `user-service` (Google OAuth 2.0, email/password auth, sessions) and
+  `decks-service` session verification; David authored the `openapi.yaml` files and Swagger UI setup and is currently
+  working on the slide deck and demo video.
 * **Risks & Challenges:** Late integration of `user-service` and overlapping finals/exams across the team left less 
 buffer time for end to end testing and recording the demo video; we are mitigating this with a strict Dec 9 feature
 freeze and splitting slide/video tasks.
