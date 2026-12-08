@@ -20,7 +20,8 @@ async function getDb() {
         dbInstance = await JSONFilePreset(dbPath, {
             users: [],
             decks: [],
-            flashcards: []
+            flashcards: [],
+            initializedUsers: []
         });
     }
     return dbInstance;
@@ -36,8 +37,48 @@ function attachCards(decks, flashcards) {
     }));
 }
 
+async function seedStarterDecksForNewUser(db, userId) {
+    if (!Array.isArray(db.data.initializedUsers)) {
+        db.data.initializedUsers = [];
+    }
+    // Demo user is already seeded by seed.js; skip users who were already initialized
+    if (userId === DEMO_USER_ID || db.data.initializedUsers.includes(userId)) {
+        return;
+    }
+
+    const existingDecks = db.data.decks.filter((d) => d.userId === userId);
+    if (existingDecks.length === 0) {
+        const newDeckIds = new Map();
+        for (const starterDeck of STARTER_DECKS) {
+            const newDeckId = crypto.randomUUID();
+            db.data.decks.push({
+                ...starterDeck,
+                userId,
+                id: newDeckId
+            });
+            newDeckIds.set(starterDeck.id, newDeckId);
+        }
+
+        for (const starterCard of STARTER_FLASHCARDS) {
+            const mappedDeckId = newDeckIds.get(starterCard.deckId);
+            if (mappedDeckId) {
+                db.data.flashcards.push({
+                    ...starterCard,
+                    userId,
+                    deckId: mappedDeckId,
+                    id: crypto.randomUUID()
+                });
+            }
+        }
+    }
+
+    db.data.initializedUsers.push(userId);
+    await db.write();
+}
+
 export async function getAllDecks(userId) {
     const db = await getDb();
+    await seedStarterDecksForNewUser(db, userId);
     const filteredDecks = db.data.decks.filter((d) => d.userId === userId);
 
     return attachCards(filteredDecks, db.data.flashcards);
