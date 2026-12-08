@@ -182,7 +182,10 @@ export async function addCardToDeck(
     return newCard;
 }
 
-export async function updateCardMastery(cardId, { delta, mastery_score }) {
+export async function updateCardMastery(
+    cardId,
+    { delta, mastery_score, question, answer }
+) {
     const db = await getDb();
     const card = db.data.flashcards.find((c) => c.id === cardId);
     if (!card) return null;
@@ -194,6 +197,12 @@ export async function updateCardMastery(cardId, { delta, mastery_score }) {
         card.mastery_score = clampMastery(mastery_score);
     } else if (typeof delta === "number") {
         card.mastery_score = clampMastery(currentScore + delta);
+    }
+    if (typeof question === "string" && question.trim()) {
+        card.question = question.trim();
+    }
+    if (typeof answer === "string" && answer.trim()) {
+        card.answer = answer.trim();
     }
 
     await db.write();

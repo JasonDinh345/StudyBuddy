@@ -331,7 +331,7 @@ app.get("/cards/low-mastery", requireApiKey, async (req, res) => {
 // Update card mastery_score by delta (+1 / -1) or explicit value
 app.patch("/cards/:cardId", requireApiKey, async (req, res) => {
     try {
-        const { delta, mastery_score } = req.body || {};
+        const { delta, mastery_score, question, answer } = req.body || {};
         const userData = await authUser(req);
         if (!userData.authenticated) {
             return res.status(401).json({ error: "User not Authenticated" });
@@ -339,10 +339,12 @@ app.patch("/cards/:cardId", requireApiKey, async (req, res) => {
         const hasDelta = typeof delta === "number" && !Number.isNaN(delta);
         const hasScore =
             typeof mastery_score === "number" && !Number.isNaN(mastery_score);
+        const hasQuestion = typeof question === "string" && question.trim().length > 0;
+        const hasAnswer = typeof answer === "string" && answer.trim().length > 0;
 
-        if (!hasDelta && !hasScore) {
+        if (!hasDelta && !hasScore && !hasQuestion && !hasAnswer) {
             return res.status(400).json({
-                error: "Provide a numeric delta (e.g., 1 or -1) or mastery_score (-5 to 5)."
+                error: "Provide delta, mastery_score (-5 to 5), question, or answer."
             });
         }
         const existingCard = await getCardById(req.params.cardId);
@@ -359,7 +361,9 @@ app.patch("/cards/:cardId", requireApiKey, async (req, res) => {
         }
         const updated = await updateCardMastery(req.params.cardId, {
             delta: hasDelta ? delta : undefined,
-            mastery_score: hasScore ? mastery_score : undefined
+            mastery_score: hasScore ? mastery_score : undefined,
+            question: hasQuestion ? question : undefined,
+            answer: hasAnswer ? answer : undefined
         });
 
         if (!updated) {

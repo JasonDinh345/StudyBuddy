@@ -4,7 +4,7 @@ info:
   title: StudyBuddy Deck Service API
   version: 1.0.0
   description: Internal API for storing study decks and flashcards.
-  
+
 servers:
   - url: http://localhost:3002
     description: Local Decks Service
@@ -46,7 +46,7 @@ paths:
       parameters:
         - name: userId
           in: query
-          required: false 
+          required: false
           description: Only return decks owned by this user.
           schema:
             type: string
@@ -82,7 +82,7 @@ paths:
       description: |
         userId defaults to user_demo_1. 
         Entries in cards that lack a nonempty question or answer are skipped.
-      requestBody: 
+      requestBody:
         required: true
         content:
           application/json:
@@ -90,7 +90,7 @@ paths:
               $ref: '#/components/schemas/CreateDeckRequest'
             example:
               title: Networking Basics
-              cards: 
+              cards:
                 - question: What does DNS do?
                   answer: Translates domain names to IP addresses.
       responses:
@@ -273,7 +273,7 @@ paths:
   /cards/low-mastery:
     get:
       tags: [Cards]
-      operationId: getLowMasteryCards 
+      operationId: getLowMasteryCards
       summary: List cards below a mastery threshold
       description: |
         Returns cards whose mastery_score is strictly below threshold,
@@ -308,7 +308,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LowMasteryResponse'
-              example: 
+              example:
                 cards:
                   - id: os-2
                     deckId: deck-os
@@ -326,10 +326,10 @@ paths:
     patch:
       tags: [Cards]
       operationId: updateCardMastery
-      summary: Change a card's mastery score
+      summary: Change a card's mastery score or content
       description: |
-        Send either delta (added to current score) or mastery_score (the new score).
-        if both are sent mastery wins.
+        Send delta (added to current score), mastery_score (the new score), or updated question/answer text.
+        if both delta and mastery_score are sent mastery_score wins.
       parameters:
         - name: cardId
           in: path
@@ -353,6 +353,11 @@ paths:
                 summary: Set an exact score
                 value:
                   mastery_score: -3
+              editContent:
+                summary: Edit card question and answer
+                value:
+                  question: What is a deadlock in an OS?
+                  answer: When processes hold resources while waiting for each other forever.
       responses:
         '200':
           description: The updated flashcard
@@ -374,7 +379,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
-          $ref: '#/components/responses/InternalError'  
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -383,7 +388,7 @@ components:
       name: x-api-key
       description: Shared secrete required by every route of this service.
   parameters:
-    DeckId: 
+    DeckId:
       name: deckId
       in: path
       required: true
@@ -406,7 +411,7 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example: 
+          example:
             error: Missing or invalid x-api-key
     NotFound:
       description: No deck or flashcard has the given id
@@ -476,15 +481,15 @@ components:
           description: True for the built in starter decks.
         cards:
           type: array
-          items: 
+          items:
             $ref: '#/components/schemas/Flashcard'
     DeckListResponse:
       type: object
       required: [decks]
       properties:
-        decks: 
+        decks:
           type: array
-          items: 
+          items:
             $ref: '#/components/schemas/Deck'
     RestoreStarterResponse:
       type: object
@@ -520,7 +525,7 @@ components:
         mastery_score:
           type: number
           description: Optioanl starting score (default is 0).
-    CreateDeckRequest: 
+    CreateDeckRequest:
       type: object
       required: [title]
       properties:
@@ -556,10 +561,12 @@ components:
           description: OPtional starting score (default is 0).
     UpdateMasteryRequest:
       type: object
-      description: Provide at least one of delta or mastery_score.
+      description: Provide at least one of delta, mastery_score, question, or answer.
       anyOf:
         - required: [delta]
         - required: [mastery_score]
+        - required: [question]
+        - required: [answer]
       properties:
         delta:
           type: number
@@ -567,3 +574,11 @@ components:
         mastery_score:
           type: number
           description: Exact score to set.
+        question:
+          type: string
+          minLength: 1
+          description: Updated front question text.
+        answer:
+          type: string
+          minLength: 1
+          description: Updated back answer text.

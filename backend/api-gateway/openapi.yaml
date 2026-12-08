@@ -495,8 +495,8 @@ paths:
     patch:
       tags: [Cards]
       operationId: updateCardMastery
-      summary: Change a card's mastery score
-      description: Send either delta or mastery_score.
+      summary: Change a card's mastery score or content
+      description: Send delta, mastery_score, or updated question/answer text.
       security:
         - SessionCookie: []
       parameters:
@@ -522,6 +522,11 @@ paths:
                 summary: Set an exact score
                 value:
                   mastery_score: -3
+              editContent:
+                summary: Edit card question and answer
+                value:
+                  question: What is a deadlock in an OS?
+                  answer: When processes hold resources while waiting for each other forever.
       responses:
         '200':
           description: The updated flashcard.
@@ -1009,17 +1014,27 @@ components:
           description: Optional starting score.
     UpdateMasteryRequest:
       type: object
-      description: Provide at least one of delta or mastery_score.
+      description: Provide at least one of delta, mastery_score, question, or answer.
       anyOf:
         - required: [delta]
         - required: [mastery_score]
+        - required: [question]
+        - required: [answer]
       properties:
         delta:
           type: number
-          description: Amount to add to the current scor
+          description: Amount to add to the current score.
         mastery_score:
           type: number
-          description: Exact score to set
+          description: Exact score to set.
+        question:
+          type: string
+          minLength: 1
+          description: Updated front question text.
+        answer:
+          type: string
+          minLength: 1
+          description: Updated back answer text.
     LoginRequest:
       type: object
       required: [email, password]

@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+
 export default function FlashcardViewer({
                                             activeDeckTitle,
                                             currentCards,
@@ -8,6 +10,7 @@ export default function FlashcardViewer({
                                             onPrev,
                                             onNext,
                                             onMastery,
+                                            onEditCard,
                                             remedialLoading = false,
                                             remedialError = "",
                                             remedialResult = null,
@@ -22,6 +25,14 @@ export default function FlashcardViewer({
                                             isFullscreen = false
                                         }) {
     const currentCard = currentCards[currentIndex];
+
+    const [isEditing, setIsEditing] = useState(false);
+    const [editQuestion, setEditQuestion] = useState("");
+    const [editAnswer, setEditAnswer] = useState("");
+
+    useEffect(() => {
+        setIsEditing(false);
+    }, [currentCard?.id, activeDeckTitle]);
 
     if (!activeDeckTitle || !currentCard) {
         return (
@@ -39,6 +50,19 @@ export default function FlashcardViewer({
                 </p>
             </section>
         );
+    }
+
+    function startEdit() {
+        setEditQuestion(currentCard.question);
+        setEditAnswer(currentCard.answer);
+        setIsEditing(true);
+    }
+
+    async function saveEdit(e) {
+        e.preventDefault();
+        if (!editQuestion.trim() || !editAnswer.trim() || !onEditCard) return;
+        await onEditCard(currentCard.id, editQuestion.trim(), editAnswer.trim());
+        setIsEditing(false);
     }
 
     const cardMastery =
@@ -297,8 +321,52 @@ export default function FlashcardViewer({
             <div className="fullscreen-flashcards">
                 <div className="fullscreen-viewer-header">
                     <h2>{activeDeckTitle} - Fullscreen Study!</h2>
-                    {headerButton}
+                    <div className="fullscreen-header-actions">
+                        {onEditCard && (
+                            <button
+                                type="button"
+                                className="edit-card-btn"
+                                onClick={isEditing ? () => setIsEditing(false) : startEdit}
+                                title="Edit front and back of this flashcard"
+                            >
+                                {isEditing ? "Cancel Edit" : "✎ Edit Card"}
+                            </button>
+                        )}
+                        {headerButton}
+                    </div>
                 </div>
+                {isEditing && (
+                    <form className="card-box edit-card-form" onSubmit={saveEdit}>
+                        <label htmlFor="edit-front">Front (Question)</label>
+                        <textarea
+                            id="edit-front"
+                            rows={2}
+                            value={editQuestion}
+                            onChange={(e) => setEditQuestion(e.target.value)}
+                            required
+                        />
+                        <label htmlFor="edit-back">Back (Answer)</label>
+                        <textarea
+                            id="edit-back"
+                            rows={3}
+                            value={editAnswer}
+                            onChange={(e) => setEditAnswer(e.target.value)}
+                            required
+                        />
+                        <div className="remedial-save-actions">
+                            <button type="submit" className="primary-btn">
+                                Save Changes
+                            </button>
+                            <button
+                                type="button"
+                                className="nav-action-btn"
+                                onClick={() => setIsEditing(false)}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                )}
                 {nudgeBanner}
                 {cardDisplay}
                 {controls}

@@ -99,6 +99,12 @@ export async function deleteDeck(deckId) {
         method: "DELETE"
     });
 }
+export async function updateCardContent(cardId, question, answer) {
+    return apiRequest(`/api/cards/${encodeURIComponent(cardId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ question, answer })
+    });
+}
 export async function updateCardMastery(cardId, delta) {
     return apiRequest(`/api/cards/${encodeURIComponent(cardId)}`, {
         method: "PATCH",

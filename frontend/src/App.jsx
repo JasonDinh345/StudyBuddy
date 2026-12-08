@@ -5,6 +5,7 @@ import {
     createDeck,
     deleteDeck,
     renameDeck,
+    updateCardContent,
     updateCardMastery,
     restoreStarterDecks,
     generateFlashcardsFromNotes,
@@ -350,6 +351,27 @@ export default function App() {
             setDecksError(`Could not rename deck: ${err.message}`);
         }
     }
+    async function handleEditCard(cardId, question, answer) {
+        try {
+            const updatedCard = await updateCardContent(cardId, question, answer);
+            setDecksError("");
+            setDecks((prevDecks) =>
+                prevDecks.map((deck) =>
+                    deck.id === resolvedDeckId
+                        ? {
+                            ...deck,
+                            cards: deck.cards.map((card) =>
+                                card.id === updatedCard.id ? updatedCard : card
+                            )
+                        }
+                        : deck
+                )
+            );
+            setStatusMsg("Flashcard updated.");
+        } catch (err) {
+            setDecksError(`Could not update flashcard: ${err.message}`);
+        }
+    }
     async function handleRestoreStarterDecks() {
         setIsRestoring(true);
         setRestoreMsg("");
@@ -544,6 +566,7 @@ export default function App() {
         onPrev: prevCard,
         onNext: nextCard,
         onMastery: handleMastery,
+        onEditCard: handleEditCard,
         remedialLoading,
         remedialError,
         remedialResult,
