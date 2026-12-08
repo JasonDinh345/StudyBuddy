@@ -301,6 +301,13 @@ export default function App() {
         const target = decks.find((d) => d.id === deckIdToDelete);
         if (!target) return;
 
+        if (!target.isStarter) {
+            const confirmed = window.confirm(
+                `Delete "${target.title}" permanently? Custom and AI generated decks cannot be restored like starter decks.`
+            );
+            if (!confirmed) return;
+        }
+
         try {
             await deleteDeck(deckIdToDelete);
             setDecksError("");

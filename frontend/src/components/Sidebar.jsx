@@ -42,7 +42,11 @@ export default function Sidebar({ isOpen, onToggle }) {
                             <button
                                 type="button"
                                 className="nav-item profile-trigger"
-                                onClick={logout}
+                                onClick={() => {
+                                    if (window.confirm("Are you sure you want to log out?")) {
+                                        logout();
+                                    }
+                                }}
                                 title="Click to sign out"
                             >
                                 Logout ({user.username})
