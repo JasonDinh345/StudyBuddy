@@ -35,7 +35,7 @@ async function forward(res, serviceName, targetPath, options = {}) {
             headers: {
                 "Content-Type": "application/json",
                 "x-api-key": SERVICE_API_KEY,
-                cookie: options.cookie
+                ...(options.cookie ? { cookie: options.cookie } : {})
             },
             body:
                 options.body !== undefined

@@ -114,6 +114,8 @@ paths:
       operationId: generateLowMasteryFlashcards
       summary: generate remedial flashcards for a deck
       description: Reads the deck and its week cards and returns remedial cards.
+      security:
+        - SessionCookie: []
       parameters:
         - name: deckID
           in: path
@@ -167,6 +169,8 @@ paths:
                     aiGenerated: true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -182,6 +186,8 @@ paths:
       tags: [Decks]
       operationId: listDecks
       summary: List deck with their cards
+      security:
+        - SessionCookie: []
       parameters:
         - name: userId
           in: query
@@ -210,6 +216,8 @@ paths:
                         question: What is a deadlock?
                         answer: Situation when more than one competing actions are waiting for the other to finish, causing infinite wait.
                         mastery_score: -2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
@@ -221,6 +229,8 @@ paths:
       description: |
         userId defaults to user_demo_1. 400 response is returned when
         title is missing or blank.
+      security:
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -253,6 +263,8 @@ paths:
                     mastery_score: 0
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
@@ -263,6 +275,8 @@ paths:
       operationId: restoreStarterDecks
       summary: Restore deleted starter decks
       description: Restores any of the four starter decks that were deleted.
+      security:
+        - SessionCookie: []
       responses:
         '200':
           description: Result of the restore.
@@ -283,6 +297,8 @@ paths:
                     message: Nothing to restore.
                     restoredCount: 0
                     decks: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
@@ -294,6 +310,8 @@ paths:
       tags: [Decks]
       operationId: getDeck
       summary: Get one deck with its cards
+      security:
+        - SessionCookie: []
       responses:
         '200':
           description: The deck.
@@ -313,6 +331,8 @@ paths:
                     question: What is a proc. in an OS?
                     answer: Program in execution, having its own mem space & sys resources
                     mastery_score: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -324,6 +344,8 @@ paths:
       operationId: renameDeck
       summary: Rename a deck
       description: 400 is returned when the title is missing or is blank.
+      security:
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -347,6 +369,8 @@ paths:
                 cards: []
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -357,9 +381,13 @@ paths:
       tags: [Decks]
       operationId: deleteDeck
       summary: Delete a deck and its flashcards
+      security:
+        - SessionCookie: []
       responses:
         '204':
           description: Deck deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -372,6 +400,8 @@ paths:
       operationId: addCard
       summary: Add flashcard to a deck
       description: mastery_score default is zero. 400 is returned when question or answer is missing or blank.
+      security:
+        - SessionCookie: []
       parameters:
         - $ref: '#/components/parameters/DeckId'
       requestBody:
@@ -399,6 +429,8 @@ paths:
                 mastery_score: 0
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -411,6 +443,8 @@ paths:
       operationId: getLowMasteryCards
       summary: List cards below a mastery threshold
       description: Returns cards whose mastery_score is strictly below threshold.
+      security:
+        - SessionCookie: []
       parameters:
         - name: userId
           in: query
@@ -451,6 +485,8 @@ paths:
                     mastery_score: -2
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
@@ -461,6 +497,8 @@ paths:
       operationId: updateCardMastery
       summary: Change a card's mastery score
       description: Send either delta or mastery_score.
+      security:
+        - SessionCookie: []
       parameters:
         - name: cardId
           in: path
@@ -500,6 +538,8 @@ paths:
                 mastery_score: -1
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':

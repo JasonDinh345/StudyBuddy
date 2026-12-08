@@ -40,9 +40,8 @@ function requireApiKey(req, res, next) {
 app.get("/health", (req, res) => {
     res.json({
         status: "ok",
-        service: "deck-service",
-        port: Number(PORT),
-        mode: process.env.AI_MODE || "live"
+        service: "Decks Service",
+        port: Number(PORT)
     });
 });
 // added try/catch + timeout so stopping user-service returns 502 instead of 500
