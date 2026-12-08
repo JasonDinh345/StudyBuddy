@@ -5,6 +5,8 @@ const UserContext = createContext(undefined);
 export const UserProvider = ({ children }) => {
     const [user, setUser] = useState();
     const [isReady, setIsReady] = useState(false);
+    // added so Login page can show a message if user-service/gateway is down
+    const [authError, setAuthError] = useState("");
     useEffect(() => {
         setIsReady(false);
         async function authUser() {
@@ -14,6 +16,10 @@ export const UserProvider = ({ children }) => {
             } catch (error) {
                 console.error(error);
                 setUser(undefined);
+                const msg = error?.message || "";
+                if (msg.includes("Network error") || msg.includes("could not reach") || msg.includes("502")) {
+                    setAuthError(`${msg} (Timer at /timer still works.)`);
+                }
             } finally {
                 setIsReady(true);
             }
@@ -28,7 +34,7 @@ export const UserProvider = ({ children }) => {
             const res = await getUser();
 
             setUser(res.user);
-            window.location.href = "http://localhost:5173";
+            window.location.href = "/";
         } catch (err) {
             console.error(err);
             return err.message;
@@ -40,7 +46,7 @@ export const UserProvider = ({ children }) => {
             const res = await getUser();
 
             setUser(res.user);
-            window.location.href = "http://localhost:5173";
+            window.location.href = "/";
         } catch (err) {
             console.error(err);
             return err.message;
@@ -50,12 +56,12 @@ export const UserProvider = ({ children }) => {
     const logout = async () => {
         await logoutUser();
         setUser(undefined);
-        window.location.href = "http://localhost:5173/login";
+        window.location.href = "/login";
     };
 
     return (
         <UserContext.Provider
-            value={{ login, logout, user, register, isReady }}
+            value={{ login, logout, user, register, isReady, authError}}
         >
             {children}
         </UserContext.Provider>

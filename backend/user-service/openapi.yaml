@@ -1,12 +1,11 @@
 openapi: 3.0.3
 
 info:
-  title: Study Buddy User Service
+  title: StudyBuddy User Service
   version: 1.0.0
   description: |
-    Service that signs users in with Google and keeps the
+    Service that signs users in with Google or email/password and keeps the
     session. It runs on port 3003 and is called through the API Gateway.
-  
 
 servers:
   - url: http://localhost:3003
@@ -19,7 +18,7 @@ tags:
   - name: Health
     description: Service status
   - name: Auth
-    description: Google sign in and session
+    description: Google sign in, email/password auth, and session
 
 paths:
   /health:
@@ -39,12 +38,13 @@ paths:
                 status: ok
                 service: user-service
                 port: 3003
-  /login:
+  # renamed from /login to match server.js Google OAuth route
+  /google/login:
     get:
       tags: [Auth]
-      operationId: login
+      operationId: googleLogin
       summary: Start Google sign in
-      description: Redirects to Google's for login.
+      description: Redirects to Google for login.
       responses:
         '302':
           description: Redirect to Google.
@@ -56,6 +56,74 @@ paths:
                 format: uri
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: Google OAuth is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  # added to match email/password POST /login in server.js
+  /login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in and session cookie set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Successful Login
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Email belongs to a Google OAuth user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  # added to match POST /register in server.js
+  /register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User created and session cookie set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Successful Registration
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Email already in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /callback:
     get:
       tags: [Auth]
@@ -90,7 +158,7 @@ paths:
     get:
       tags: [Auth]
       operationId: me
-      summary: Get the signedin user
+      summary: Get the signed-in user
       description: Reads userId from the session identified by the connect.sid cookie.
       security:
         - ApiKeyAuth: []
@@ -102,15 +170,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthStatus'
-              example:
-                authenticated: true
-                userId: 12
         '401':
           description: The API key is missing or wrong, or no user is signed in.
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - $ref: '#/components/schemas/Error'
                   - $ref: '#/components/schemas/NotAuthenticated'
               examples:
@@ -119,15 +184,16 @@ paths:
                   value:
                     error: Missing or invalid x-api-key header.
                 notSignedIn:
-                  summary: No signedin user
+                  summary: No signed-in user
                   value:
                     authenticated: false
+                    error: User not Authenticated
   /logout:
     post:
       tags: [Auth]
       operationId: logout
       summary: Sign out
-      description: Destroys the session and clears connect.s.
+      description: Destroys the session and clears connect.sid.
       security:
         - ApiKeyAuth: []
           SessionCookie: []
@@ -147,9 +213,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageResponse'
+                $ref: '#/components/schemas/Error'
               example:
-                message: Logout failed
+                error: Logout failed
 
 components:
   securitySchemes:
@@ -162,10 +228,18 @@ components:
       type: apiKey
       in: cookie
       name: connect.sid
-      description: Session cookie set after Google signin.
+      description: Session cookie set after sign in.
   responses:
+    BadRequest:
+      description: Missing or invalid input fields.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Invalid Input
     Unauthorized:
-      description: The x-api-key header is missing or wrong.
+      description: The x-api-key header is missing or wrong, or credentials are invalid.
       content:
         application/json:
           schema:
@@ -193,18 +267,56 @@ components:
         port:
           type: integer
           example: 3003
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          example: demo@studybuddy.edu
+        password:
+          type: string
+          example: studybuddy123
+    RegisterRequest:
+      type: object
+      required: [username, email, password]
+      properties:
+        username:
+          type: string
+          minLength: 5
+          example: DemoStudent
+        email:
+          type: string
+          example: demo@studybuddy.edu
+        password:
+          type: string
+          minLength: 8
+          example: studybuddy123
+    User:
+      type: object
+      required: [id, username, email]
+      properties:
+        id:
+          type: string
+          example: user_demo_1
+        username:
+          type: string
+          example: DemoStudent
+        email:
+          type: string
+          example: demo@studybuddy.edu
+        googleId:
+          type: string
+    # updated to match { authenticated, user } returned by GET /me
     AuthStatus:
       type: object
-      required: [authenticated, userId]
+      required: [authenticated, user]
       properties:
         authenticated:
           type: boolean
           enum: [true]
-        userId:
-          description: ID of the signedin user.
-          oneOf:
-            - type: string
-            - type: integer
+        user:
+          $ref: '#/components/schemas/User'
     NotAuthenticated:
       type: object
       required: [authenticated]
@@ -212,6 +324,8 @@ components:
         authenticated:
           type: boolean
           enum: [false]
+        error:
+          type: string
     MessageResponse:
       type: object
       required: [message]

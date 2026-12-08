@@ -1,26 +1,26 @@
 export default function FlashcardViewer({
-    activeDeckTitle,
-    currentCards,
-    currentIndex,
-    isFlipped,
-    animatingBtn,
-    onFlip,
-    onPrev,
-    onNext,
-    onMastery,
-    remedialLoading = false,
-    remedialError = "",
-    remedialResult = null,
-    remedialSaveMsg = "",
-    isSavingRemedial = false,
-    struggleNudge = null,
-    onDismissNudge,
-    onGenerateRemedial,
-    onAddRemedialToCurrentDeck,
-    onSaveRemedialAsNewDeck,
-    onDiscardRemedial,
-    isFullscreen = false
-}) {
+                                            activeDeckTitle,
+                                            currentCards,
+                                            currentIndex,
+                                            isFlipped,
+                                            animatingBtn,
+                                            onFlip,
+                                            onPrev,
+                                            onNext,
+                                            onMastery,
+                                            remedialLoading = false,
+                                            remedialError = "",
+                                            remedialResult = null,
+                                            remedialSaveMsg = "",
+                                            isSavingRemedial = false,
+                                            struggleNudge = null,
+                                            onDismissNudge,
+                                            onGenerateRemedial,
+                                            onAddRemedialToCurrentDeck,
+                                            onSaveRemedialAsNewDeck,
+                                            onDiscardRemedial,
+                                            isFullscreen = false
+                                        }) {
     const currentCard = currentCards[currentIndex];
 
     if (!activeDeckTitle || !currentCard) {
@@ -46,7 +46,7 @@ export default function FlashcardViewer({
             ? currentCard.mastery_score
             : 0;
     const weakCardCount = currentCards.filter(
-        (c) => typeof c.mastery_score === "number" && c.mastery_score < 0
+        (c) => typeof c.mastery_score === "number" && c.mastery_score <= -2
     ).length;
     const masteryClass =
         cardMastery < 0 ? "mastery-low" : cardMastery > 0 ? "mastery-high" : "";
@@ -214,7 +214,7 @@ export default function FlashcardViewer({
                     remedialResult.cards.length === 0 ? (
                         <p className="subtitle-hint remedial-empty">
                             {remedialResult.message ||
-                                "No weak cards below 0 in this deck yet!"}
+                                "No weak cards at or below -2 in this deck yet!"}
                         </p>
                     ) : (
                         <>
@@ -231,6 +231,12 @@ export default function FlashcardViewer({
                                         <p className="remedial-a">
                                             <strong>A:</strong> {card.answer}
                                         </p>
+                                        {card.sourceCardId && (
+                                            <span className="mock-badge">
+                                                Grounded in card:{" "}
+                                                {card.sourceCardId}
+                                            </span>
+                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -281,8 +287,8 @@ export default function FlashcardViewer({
             {remedialLoading
                 ? "Analyzing..."
                 : weakCardCount > 0
-                  ? `Practice Weak Cards (AI · ${weakCardCount})`
-                  : "Practice Weak Cards (AI)"}
+                    ? `Practice Weak Cards (AI · ${weakCardCount})`
+                    : "Practice Weak Cards (AI)"}
         </button>
     );
 

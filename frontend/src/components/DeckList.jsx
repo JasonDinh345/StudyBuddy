@@ -47,6 +47,7 @@ export default function DeckList({
                                      restoreMsg,
                                      onSelectDeck,
                                      onDeleteDeck,
+                                     onRenameDeck,
                                      onRestoreStarterDecks,
                                  }) {
     const [isTrashOpen, setIsTrashOpen] = useState(false);
@@ -149,7 +150,23 @@ export default function DeckList({
                             <span>
                                 {deck.title} ({deck.cards?.length || 0})
                             </span>
-                            <span className="arrow">&gt;</span>
+                            <span className="deck-item-actions">
+                                {onRenameDeck && (
+                                    <button
+                                        type="button"
+                                        className="deck-rename-btn"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onRenameDeck(deck);
+                                        }}
+                                        title="Rename deck"
+                                        aria-label={`Rename ${deck.title}`}
+                                    >
+                                        ✎
+                                    </button>
+                                )}
+                                <span className="arrow">&gt;</span>
+                            </span>
                         </div>
                     ))
                 )}

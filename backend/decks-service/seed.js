@@ -12,10 +12,10 @@ export const STARTER_USER = {
 };
 
 export const STARTER_DECKS = [
-    { id: "deck-java", title: "Java Collections", isStarter: true },
-    { id: "deck-python", title: "Python Syntax", isStarter: true },
-    { id: "deck-cs", title: "Client/Server Programming", isStarter: true },
-    { id: "deck-os", title: "OS Basics", isStarter: true }
+    { id: "deck-java", userId: DEMO_USER_ID, title: "Java Collections", isStarter: true },
+    { id: "deck-python", userId: DEMO_USER_ID, title: "Python Syntax", isStarter: true },
+    { id: "deck-cs", userId: DEMO_USER_ID, title: "Client/Server Programming", isStarter: true },
+    { id: "deck-os", userId: DEMO_USER_ID, title: "OS Basics", isStarter: true }
 ];
 
 export const STARTER_FLASHCARDS = [

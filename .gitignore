@@ -16,3 +16,4 @@ node_modules/
 .env
 dist/
 backend/decks-service/data/db.json
+backend/user-service/data/db.json

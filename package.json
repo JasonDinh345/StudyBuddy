@@ -5,7 +5,7 @@
     "scripts": {
         "install-all": "npm install && npm --prefix frontend install && npm --prefix backend install && npm --prefix backend/api-gateway install && npm --prefix backend/decks-service install && npm --prefix backend/groq-service install && npm --prefix backend/user-service install",
         "start": "concurrently -n GATEWAY,GROQ,DECKS,USER,WEB -c blue,magenta,green,yellow,cyan \"npm --prefix backend/api-gateway start\" \"npm --prefix backend/groq-service start\" \"npm --prefix backend/decks-service start\" \"npm --prefix backend/user-service start\" \"npm --prefix frontend run dev\"",
-        "seed": "node backend/decks-service/seed.js",
+        "seed": "node backend/decks-service/seed.js && node backend/user-service/seed.js",
         "lint:api": "redocly lint backend/api-gateway/openapi.yaml backend/decks-service/openapi.yaml backend/groq-service/openapi.yaml backend/user-service/openapi.yaml"
     },
     "devDependencies": {

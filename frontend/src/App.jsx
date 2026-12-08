@@ -4,6 +4,7 @@ import {
     fetchDecks,
     createDeck,
     deleteDeck,
+    renameDeck,
     updateCardMastery,
     restoreStarterDecks,
     generateFlashcardsFromNotes,
@@ -15,10 +16,9 @@ import GenerateForm from "./components/GenerateForm";
 import PomodoroTimer from "./components/PomodoroTimer";
 import FlashcardViewer from "./components/FlashcardViewer";
 import DeckList from "./components/DeckList";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { useUser } from "./context/UserContext";
 import { Login } from "./pages/Login";
-import { useNavigate } from "react-router-dom";
 export default function App() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
         const saved = localStorage.getItem("studybuddy_sidebar_open");
@@ -68,13 +68,25 @@ export default function App() {
     const { user, isReady } = useUser();
     const navigate = useNavigate();
     useEffect(() => {
-        if (isReady && !user) {
+        // keep /timer accessible even if logged out or user-service is down
+        if (
+            isReady &&
+            !user &&
+            window.location.pathname !== "/timer" &&
+            window.location.pathname !== "/login"
+        ) {
             navigate("/login", { replace: true });
         }
     }, [user, isReady, navigate]);
 
     // Load persisted decks from decks-service via API Gateway
     useEffect(() => {
+        // wait until user session loads before fetching decks
+        if (!user) {
+            setDecks([]);
+            setIsLoadingDecks(false);
+            return;
+        }
         let cancelled = false;
 
         async function loadDecks() {
@@ -107,8 +119,8 @@ export default function App() {
         return () => {
             cancelled = true;
         };
-    }, []);
-    console.log(decks);
+    }, [user]);
+
     useEffect(() => {
         localStorage.setItem(
             "studybuddy_sidebar_open",
@@ -315,7 +327,22 @@ export default function App() {
             setDecksError(`Could not delete deck: ${err.message}`);
         }
     }
+    // added so user can rename decks (PUT) right from the deck list
+    async function handleRenameDeck(deck) {
+        const nextTitle = window.prompt("Rename deck:", deck.title);
+        if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === deck.title) return;
 
+        try {
+            const updated = await renameDeck(deck.id, nextTitle.trim());
+            setDecksError("");
+            setDecks((prev) =>
+                prev.map((d) => (d.id === updated.id ? updated : d))
+            );
+            setStatusMsg(`Renamed deck to "${updated.title}".`);
+        } catch (err) {
+            setDecksError(`Could not rename deck: ${err.message}`);
+        }
+    }
     async function handleRestoreStarterDecks() {
         setIsRestoring(true);
         setRestoreMsg("");
@@ -556,7 +583,6 @@ export default function App() {
                                     <FlashcardViewer
                                         {...flashcardViewerProps}
                                     />
-
                                     <DeckList
                                         decks={decks}
                                         activeDeckId={resolvedDeckId}
@@ -566,6 +592,7 @@ export default function App() {
                                         restoreMsg={restoreMsg}
                                         onSelectDeck={selectDeck}
                                         onDeleteDeck={handleDeleteDeck}
+                                        onRenameDeck={handleRenameDeck}
                                         onRestoreStarterDecks={
                                             handleRestoreStarterDecks
                                         }

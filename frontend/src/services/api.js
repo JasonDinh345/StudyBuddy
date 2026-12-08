@@ -87,6 +87,13 @@ export async function createDeck(title, cards = []) {
         body: JSON.stringify({ title, cards })
     });
 }
+// added so deck rename (PUT) works from the UI for full CRUD
+export async function renameDeck(deckId, title) {
+    return apiRequest(`/api/decks/${encodeURIComponent(deckId)}`, {
+        method: "PUT",
+        body: JSON.stringify({ title })
+    });
+}
 export async function deleteDeck(deckId) {
     return apiRequest(`/api/decks/${encodeURIComponent(deckId)}`, {
         method: "DELETE"

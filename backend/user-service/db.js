@@ -1,11 +1,13 @@
 import path from "node:path";
-
+import crypto from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { JSONFilePreset } from "lowdb/node";
 
 const dataDir = fileURLToPath(new URL("./data", import.meta.url));
 const dbPath = path.join(dataDir, "db.json");
 
+await mkdir(dataDir, { recursive: true });
 let db = await JSONFilePreset(dbPath, {
     users: []
 });

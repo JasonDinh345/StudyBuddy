@@ -904,3 +904,45 @@ body {
     gap: 8px;
     flex-wrap: wrap;
 }
+/* added for deck rename button & responsive mobile layout */
+.deck-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.deck-rename-btn {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+
+.deck-rename-btn:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+@media (max-width: 768px) {
+    .main-content {
+        padding: 64px 16px 24px;
+    }
+
+    .top-row,
+    .bottom-row {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        position: fixed;
+        height: 100vh;
+        z-index: 99;
+    }
+
+    .big-timer-display {
+        font-size: 3.2rem;
+    }
+}

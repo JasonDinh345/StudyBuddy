@@ -21,11 +21,16 @@ const spec = YAML.parse(
 const app = express();
 const PORT = process.env.PORT || 3003;
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
+// added fallbacks so fresh clone doesn't crash w/o .env
+const SESSION_SECRET = process.env.SESSION_SECRET || "studybuddy-dev-secret";
+const GATEWAY_URL = process.env.GATEWAY_URL || "http://localhost:3000";
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+
 app.use(express.json());
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 app.use(
     session({
-        secret: process.env.SESSION_SECRET,
+        secret: SESSION_SECRET,
         resave: false,
         saveUninitialized: false,
         cookie: {
@@ -50,13 +55,20 @@ function requireApiKey(req, res, next) {
     next();
 }
 app.get("/google/login", requireApiKey, (req, res) => {
+    // added check so missing google env returns 503 instead of broken redirect
+    if (!process.env.GOOGLE_CLIENT_ID) {
+        return res.status(503).json({
+            error: "Google OAuth is not configured (missing GOOGLE_CLIENT_ID)."
+        });
+    }
+
     const googleURL = new URL("https://accounts.google.com/o/oauth2/v2/auth");
 
     googleURL.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID);
 
     googleURL.searchParams.set(
         "redirect_uri",
-        `${process.env.GATEWAY_URL}/api/user/callback`
+        `${GATEWAY_URL}/api/user/callback`
     );
 
     googleURL.searchParams.set("response_type", "code");
@@ -66,20 +78,27 @@ app.get("/google/login", requireApiKey, (req, res) => {
     res.redirect(googleURL.toString());
 });
 app.post("/login", requireApiKey, async (req, res) => {
-    const { email, password } = req.body;
-    if (!email.trim() || !password.trim()) {
-        return res.status(400).json({ message: "Invalid Input" });
+    // added default empty strings so missing body fields return 400 instead of 500
+    const { email = "", password = "" } = req.body || {};
+    if (
+        typeof email !== "string" ||
+        typeof password !== "string" ||
+        !email.trim() ||
+        !password.trim()
+    ) {
+        // using error key to match consistent error JSON format across services
+        return res.status(400).json({ error: "Invalid Input" });
     }
 
-    const user = findUserByEmail(email);
+    const user = findUserByEmail(email.trim());
 
     if (!user) {
         return res
             .status(401)
-            .json({ message: "Incorrect Email  or Password" });
+            .json({ error: "Incorrect Email  or Password" });
     } else if (user.googleId) {
         return res.status(409).json({
-            message: "Email in use! Please use original login method!"
+            error: "Email in use! Please use original login method!"
         });
     }
 
@@ -88,7 +107,7 @@ app.post("/login", requireApiKey, async (req, res) => {
     if (!isMatch) {
         return res
             .status(401)
-            .json({ message: "Incorrect Email  or Password" });
+            .json({ error: "Incorrect Email  or Password" });
     }
 
     // Regenerate session to prevent session fixation
@@ -123,7 +142,7 @@ app.get("/callback", requireApiKey, async (req, res) => {
                     code,
                     client_id: process.env.GOOGLE_CLIENT_ID,
                     client_secret: process.env.GOOGLE_CLIENT_SECRET,
-                    redirect_uri: `${process.env.GATEWAY_URL}/api/user/callback`,
+                    redirect_uri: `${GATEWAY_URL}/api/user/callback`,
                     grant_type: "authorization_code"
                 })
             }
@@ -177,28 +196,40 @@ app.get("/callback", requireApiKey, async (req, res) => {
             });
         });
 
-        res.redirect(process.env.FRONTEND_URL);
+        res.redirect(FRONTEND_URL);
     } catch (error) {
         console.error(error);
 
-        res.redirect(process.env.FRONTEND_URL + "/login");
+        res.redirect(FRONTEND_URL + "/login");
     }
 });
 app.post("/register", requireApiKey, async (req, res) => {
-    const { username, password, email } = req.body;
-    if (!username.trim() || !password.trim() || !email.trim()) {
-        return res.status(400).json({ message: "Invalid Input" });
+    // added default empty strings so missing body fields return 400 instead of 500
+    const { username = "", password = "", email = "" } = req.body || {};
+    if (
+        typeof username !== "string" ||
+        typeof password !== "string" ||
+        typeof email !== "string" ||
+        !username.trim() ||
+        !password.trim() ||
+        !email.trim()
+    ) {
+        return res.status(400).json({ error: "Invalid Input" });
     } else if (username.length < 5) {
-        return res.status(400).json({ message: "Username too short!" });
+        return res.status(400).json({ error: "Username too short!" });
     } else if (password.length < 8) {
-        return res.status(400).json({ message: "Password too short!" });
+        return res.status(400).json({ error: "Password too short!" });
     }
-    const existingUser = findUserByEmail(email);
+    const existingUser = findUserByEmail(email.trim());
     if (existingUser) {
-        return res.status(409).json({ message: "Email already in use!" });
+        return res.status(409).json({ error: "Email already in use!" });
     }
     const hashedPass = await bcrypt.hash(password, 10);
-    const user = await createUser({ username, email, password: hashedPass });
+    const user = await createUser({
+        username: username.trim(),
+        email: email.trim(),
+        password: hashedPass
+    });
     await new Promise((resolve, reject) => {
         req.session.regenerate((err) => {
             if (err) return reject(err);
@@ -219,20 +250,29 @@ app.post("/register", requireApiKey, async (req, res) => {
 app.get("/me", requireApiKey, async (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({
-            authenticated: false
+            authenticated: false,
+            error: "User not Authenticated"
         });
     }
     const user = await findUserById(req.session.userId);
+    // added check in case user record was wiped and strip password hash from response
+    if (!user) {
+        return res.status(401).json({
+            authenticated: false,
+            error: "User not Authenticated"
+        });
+    }
+    const { password, ...safeUser } = user;
     res.status(200).json({
         authenticated: true,
-        user
+        user: safeUser
     });
 });
 app.post("/logout", requireApiKey, (req, res) => {
     req.session.destroy((err) => {
         if (err) {
             return res.status(500).json({
-                message: "Logout failed"
+                error: "Logout failed"
             });
         }
 

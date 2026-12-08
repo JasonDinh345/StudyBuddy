@@ -6,13 +6,12 @@ info:
   description: |
     The entry point of study Buddy. This entry point forwards each request to the interal groq service, decks dervice,
     or user service and relays the service's status and JSON body.
-  
+
 servers:
   - url: http://localhost:3000
     description: Local API Service
 
 security: []
-  
 
 tags:
   - name: Health
@@ -113,7 +112,7 @@ paths:
     post:
       tags: [AI]
       operationId: generateLowMasteryFlashcards
-      summary:  generate remedial flashcards for a deck 
+      summary: generate remedial flashcards for a deck
       description: Reads the deck and its week cards and returns remedial cards.
       parameters:
         - name: deckID
@@ -461,7 +460,7 @@ paths:
       tags: [Cards]
       operationId: updateCardMastery
       summary: Change a card's mastery score
-      description: Send either delta or mastery_score. 
+      description: Send either delta or mastery_score.
       parameters:
         - name: cardId
           in: path
@@ -508,10 +507,11 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
 
-  /api/user/login:
+  # updated to match GET /api/user/google/login, POST /api/user/login, POST /api/user/register in server.js
+  /api/user/google/login:
     get:
       tags: [User]
-      operationId: userLogin
+      operationId: userGoogleLogin
       summary: Start Google signin
       description: |
         The user-service answers with response 302 with a redirect to Google
@@ -525,6 +525,70 @@ paths:
               schema:
                 type: string
                 format: uri
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/user/login:
+    post:
+      tags: [User]
+      operationId: userLogin
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in and session cookie set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Successful Login
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Email belongs to a Google OAuth account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/user/register:
+    post:
+      tags: [User]
+      operationId: userRegister
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered and session cookie set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Successful Registration
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email already in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '502':
           $ref: '#/components/responses/BadGateway'
   /api/user/callback:
@@ -573,9 +637,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthStatus'
-              example:
-                authenticated: true
-                userId: 12
         '401':
           description: No user is signed in.
           content:
@@ -584,6 +645,7 @@ paths:
                 $ref: '#/components/schemas/NotAuthenticated'
               example:
                 authenticated: false
+                error: User not Authenticated
         '502':
           $ref: '#/components/responses/BadGateway'
   /api/user/logout:
@@ -604,13 +666,7 @@ paths:
               example:
                 message: Logged out successfully
         '500':
-          description: The session could not be destroyed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-              example:
-                message: Logout failed
+          $ref: '#/components/responses/InternalError'
         '502':
           $ref: '#/components/responses/BadGateway'
 
@@ -639,6 +695,14 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             error: Deck title is required and must be a non-empty string.
+    Unauthorized:
+      description: User is not authenticated or credentials are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: User not Authenticated
     NotFound:
       description: No deck or flashcard has the given id.
       content:
@@ -916,18 +980,55 @@ components:
         mastery_score:
           type: number
           description: Exact score to set
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          example: demo@studybuddy.edu
+        password:
+          type: string
+          example: studybuddy123
+    RegisterRequest:
+      type: object
+      required: [username, email, password]
+      properties:
+        username:
+          type: string
+          minLength: 5
+          example: DemoStudent
+        email:
+          type: string
+          example: demo@studybuddy.edu
+        password:
+          type: string
+          minLength: 8
+          example: studybuddy123
+    User:
+      type: object
+      required: [id, username, email]
+      properties:
+        id:
+          type: string
+          example: user_demo_1
+        username:
+          type: string
+          example: DemoStudent
+        email:
+          type: string
+          example: demo@studybuddy.edu
+        googleId:
+          type: string
     AuthStatus:
       type: object
-      required: [authenticated, userId]
+      required: [authenticated, user]
       properties:
         authenticated:
           type: boolean
           enum: [true]
-        userId:
-          description: ID of the signed in user.
-          oneOf:
-            - type: string
-            - type: integer
+        user:
+          $ref: '#/components/schemas/User'
     NotAuthenticated:
       type: object
       required: [authenticated]
@@ -935,6 +1036,8 @@ components:
         authenticated:
           type: boolean
           enum: [false]
+        error:
+          type: string
     MessageResponse:
       type: object
       required: [message]

@@ -38,17 +38,27 @@ export default function Sidebar({ isOpen, onToggle }) {
                             <NavLink to="/timer" className={getNavClass}>
                                 Timer
                             </NavLink>
-                            <div className="profile-menu" onClick={logout}>
-                                <div className="nav-item profile-trigger">
-                                    {user.username}
-                                    <span className="profile-arrow"></span>
-                                </div>
-                            </div>
+                            {/* changed wrapper to button for keyboard accessibility while keeping username trigger */}
+                            <button
+                                type="button"
+                                className="nav-item profile-trigger"
+                                onClick={logout}
+                                title="Click to sign out"
+                            >
+                                Logout ({user.username})
+                                <span className="profile-arrow"></span>
+                            </button>
                         </>
                     ) : (
-                        <NavLink to="/login" className={getNavClass}>
-                            Login
-                        </NavLink>
+                        <>
+                            <NavLink to="/login" className={getNavClass}>
+                                Login
+                            </NavLink>
+                            {/* kept Timer link available when logged out / user-service down */}
+                            <NavLink to="/timer" className={getNavClass}>
+                                Timer
+                            </NavLink>
+                        </>
                     )}
                 </nav>
 
