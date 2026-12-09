@@ -10,7 +10,7 @@
 * **Group Name & Number:** Active Recall (Team 2)
 * **Course:** TCSS 460:  Client/Server Programming for Internet Applications (Autumn 2026)
 * **Team Members:** Salima Hafurova, Jason Dinh, David Mwaura
-* **Demo Video & Slides:** `docs/activerecall_demo.mp4` and `docs/activerecall_slides.pdf`
+* **Demo Video & Slides:** `docs/team2_demo.mp4` and `docs/team2_slides.pdf`
 
 ### Problem & Target Users
 College students taking heavy, detail-packed classes (CS, Micro, and Biochem) waste lots of time manually turning 
@@ -351,7 +351,7 @@ helpers, seed data, and testing were built and verified by the team.
 
 ### Final Sprint Review (Sprint 3: Dec 5 – Dec 11)
 * **Team Status:** 🟢 On track: All four backend services (api-gateway, groq-service, decks-service, user-service with 
-Google OAuth + email/password auth), React frontend, OpenAPI lint, diagrams, and tests are complete; finalizing slides
+Google OAuth + email/password auth), React frontend, OpenAPI lint, diagrams, and tests are complete; finalized slides
 and demo video.
 * **Check-in Requested?** No.
 * **Sprint Goal:** Get all four `openapi.yaml` files passing `npm run lint:api` with zero errors, finish `user-service` 
@@ -369,13 +369,14 @@ demo video.
 * **Backlog Status:**
   * *Completed:* All 4 microservices (`api-gateway`, `groq-service`, `decks-service`, `user-service`), OpenAPI specs +
     Swagger UI `/docs`, `npm run lint:api`, 12 documented tests, both diagrams, and final 8-section README.
-  * *In Progress:* Fresh-clone install verification, slide deck (`docs/activerecall_slides.pdf`), and demo video
-    (`docs/activerecall_demo.mp4`).
+    Fresh-clone install verification, slide deck (`docs/team2_slides.pdf`), and demo video
+    (`docs/team2_demo.mp4`).
+  * *In Progress:* N/A. Completed all tasks
 * **Who Did What:** Salima resolved frontend merge conflicts, configured root Redocly linting, fixed
   `groq-service/openapi.yaml` examples, synced gateway OpenAPI session auth, ran all 12 API tests, updated both diagrams,
   and wrote the final README; Jason completed `user-service` (Google OAuth 2.0, email/password auth, sessions) and
-  `decks-service` session verification; David authored the `openapi.yaml` files and Swagger UI setup and is currently
-  working on the slide deck and demo video.
+  `decks-service` session verification; David authored the `openapi.yaml` files and Swagger UI setup and finshed
+  working on and his half of the demo video.
 * **Risks & Challenges:** Late integration of `user-service` and overlapping finals/exams across the team left less 
 buffer time for end to end testing and recording the demo video; we are mitigating this with a strict Dec 9 feature
 freeze and splitting slide/video tasks.
