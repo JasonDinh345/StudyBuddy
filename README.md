@@ -11,6 +11,7 @@
 * **Course:** TCSS 460:  Client/Server Programming for Internet Applications (Autumn 2026)
 * **Team Members:** Salima Hafurova, Jason Dinh, David Mwaura
 * **Demo Video & Slides:** `docs/team2_demo.mp4` and `docs/team2_slides.pdf`
+* **Repository Link:** https://github.com/JasonDinh345/StudyBuddy/tree/salima
 
 ### Problem & Target Users
 College students taking heavy, detail-packed classes (CS, Micro, and Biochem) waste lots of time manually turning 
