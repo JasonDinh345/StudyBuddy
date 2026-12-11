@@ -4,6 +4,7 @@ async function apiRequest(path, options = {}) {
     try {
         response = await fetch(`${API_BASE_URL}${path}`, {
             credentials: "include",
+            cache: "no-store",
             headers: {
                 "Content-Type": "application/json",
                 ...(options.headers || {})

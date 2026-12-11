@@ -5,12 +5,6 @@ import { JSONFilePreset } from "lowdb/node";
 
 export const DEMO_USER_ID = "user_demo_1";
 
-export const STARTER_USER = {
-    id: DEMO_USER_ID,
-    name: "Demo Student",
-    email: "demo@studybuddy.edu"
-};
-
 export const STARTER_DECKS = [
     { id: "deck-java", userId: DEMO_USER_ID, title: "Java Collections", isStarter: true },
     { id: "deck-python", userId: DEMO_USER_ID, title: "Python Syntax", isStarter: true },
@@ -212,20 +206,20 @@ async function runSeed() {
 
     await mkdir(dataDir, { recursive: true });
     const db = await JSONFilePreset(dbPath, {
-        users: [],
         decks: [],
-        flashcards: []
+        flashcards: [],
+        initializedUsers: []
     });
 
     db.data = {
-        users: [{ ...STARTER_USER }],
         decks: STARTER_DECKS.map((d) => ({ ...d })),
-        flashcards: STARTER_FLASHCARDS.map((c) => ({ ...c }))
+        flashcards: STARTER_FLASHCARDS.map((c) => ({ ...c })),
+        initializedUsers: []
     };
 
     await db.write();
     console.log(
-        `Seeded ${db.data.users.length} user, ${db.data.decks.length} decks, and ${db.data.flashcards.length} flashcards.`
+        `Seeded ${db.data.decks.length} decks and ${db.data.flashcards.length} flashcards.`
     );
 }
 

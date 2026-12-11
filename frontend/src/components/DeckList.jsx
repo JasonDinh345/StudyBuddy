@@ -165,6 +165,18 @@ export default function DeckList({
                                         ✎
                                     </button>
                                 )}
+                                <button
+                                    type="button"
+                                    className="deck-rename-btn"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onDeleteDeck(deck.id);
+                                    }}
+                                    title="Delete deck"
+                                    aria-label={`Delete ${deck.title}`}
+                                >
+                                    ✕
+                                </button>
                                 <span className="arrow">&gt;</span>
                             </span>
                         </div>

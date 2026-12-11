@@ -217,7 +217,7 @@ export function Login() {
                                 </button>
                             </form>
                             <h2 className="text-lg font-bold">--- OR ----</h2>
-                            <div className="bg-white border-sky-800 border-2  rounded-2xl p-2  hover:bg-stone-300 flex justify-center items-center gap-2  cursor-pointer">
+                            <div className="bg-white border-sky-800 border-2 rounded-2xl p-2 hover:bg-stone-300 flex justify-center items-center gap-2 cursor-pointer">
                                 <img
                                     src={googleImg}
                                     alt="Google"
@@ -225,7 +225,7 @@ export function Login() {
                                 />
                                 <button
                                     type="button"
-                                    className="text-2xl font-bold "
+                                    className="text-2xl font-bold cursor-pointer"
                                     onClick={() => {
                                         window.location.href = `${API_BASE_URL}/api/user/google/login`;
                                     }}
@@ -233,6 +233,9 @@ export function Login() {
                                     Sign in w/ Google
                                 </button>
                             </div>
+                            <p className="text-xs text-slate-500 text-center">
+                                Google login requires OAuth credentials; use the demo account below if testing locally.
+                            </p>
                             {error && (
                                 <p className="text-xl font-bold text-red-400" role="alert">
                                     {error}

@@ -11,7 +11,7 @@
 * **Course:** TCSS 460:  Client/Server Programming for Internet Applications (Autumn 2026)
 * **Team Members:** Salima Hafurova, Jason Dinh, David Mwaura
 * **Demo Video & Slides:** `docs/team2_demo.mp4` and `docs/team2_slides.pdf`
-* **Repository Link:** https://github.com/JasonDinh345/StudyBuddy/tree/salima
+* **Repository Link:** https://github.com/JasonDinh345/StudyBuddy
 
 ### Problem & Target Users
 College students taking heavy, detail-packed classes (CS, Micro, and Biochem) waste lots of time manually turning 
@@ -52,7 +52,7 @@ AI study tutor that looks up the exact cards you keep missing & builds targeted 
 | **React Frontend** (`frontend/`) | `5173` | 4 page React app (`Dashboard`, `Flashcards`, `Timer`, `Login`), keyboard shortcuts, drag to trash, AI trace panel       | UI preferences in `localStorage` (sidebar toggle, timer state, active card index) | API Gateway (`http://localhost:3000/api/*`) only                             | David Mwaura & Salima Hafurova |
 | **API Gateway** (`backend/api-gateway`) | `3000` | Single entry point for React; adds `x-api-key`, forwards `/api/*` requests, runs `/api/health`, serves public `/docs`   | None | `groq-service` (`3001`), `decks-service` (`3002`), `user-service` (`3003`)   | Jason Dinh & Salima Hafurova   |
 | **AI Agent Service** (`backend/groq-service`) | `3001` | Turns study notes into flashcards and runs the 2-tool remedial agent with guardrails and `AI_MODE=mock`                 | None | Groq Cloud API (`HTTPS`), `decks-service` (`HTTP + x-api-key`)               | Salima Hafurova & Jason Dinh   |
-| **Decks Service** (`backend/decks-service`) | `3002` | Full CRUD for decks and flashcards, per-card mastery updates (`-5` to `5`), low-mastery filtering, starter-deck restore | `backend/decks-service/data/db.json` (`decks`, `flashcards`, demo `users`) | `user-service` (`HTTP + x-api-key + cookie`, `GET /me` session verification) | Salima Hafurova & Jason Dinh               |
+| **Decks Service** (`backend/decks-service`) | `3002` | Full CRUD for decks and flashcards, per-card mastery updates (`-5` to `5`), low-mastery filtering, starter-deck restore | `backend/decks-service/data/db.json` (`decks`, `flashcards`) | `user-service` (`HTTP + x-api-key + cookie`, `GET /me` session verification) | Salima Hafurova & Jason Dinh               |
 | **User Service** (`backend/user-service`) | `3003` | Google OAuth 2.0 sign-in, email/password auth (bcrypt), and Express session cookies (connect.sid)| `backend/user-service/data/db.json` (`users`) | Google OAuth 2.0 & UserInfo API (`HTTPS`, external non-AI API)               | Jason Dinh                     |
 
 ### Microservices Architecture Diagram
@@ -158,6 +158,8 @@ and foreign keys (`ON DELETE CASCADE`); none of the Express routes or frontend c
 | `GET` | `/api/user/callback` | `user-service` | Finish Google OAuth login and start a session (`302` redirect) |
 | `GET` | `/api/user/me` | `user-service` | Check who is currently signed in (`200`, `401`) |
 | `POST` | `/api/user/logout` | `user-service` | Log out and clear the session cookie (`200`, `500`) |
+
+For the external (non-AI) Web API requirement, user-service consumes Google's OAuth 2.0 Token API ([https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)) and UserInfo API ([https://www.googleapis.com/oauth2/v3/userinfo](https://www.googleapis.com/oauth2/v3/userinfo)) server-side.
 
 ### Interactive Swagger UI Documentation
 * **API Gateway (Public):** `http://localhost:3000/docs` (`backend/api-gateway/openapi.yaml`)
@@ -273,9 +275,12 @@ Copy each `.env.example` to `.env` in its folder (or put shared variables in `ba
 | `backend/groq-service/.env.example` | `PORT=3001`, `SERVICE_API_KEY=tcss460-secret`, `GROQ_API_KEY=your_groq_api_key_here`, `GROQ_MODEL=openai/gpt-oss-20b`, `AI_MODE=mock`, `DECKS_URL=http://localhost:3002`                                       |
 | `backend/decks-service/.env.example` | `PORT=3002`, `SERVICE_API_KEY=tcss460-secret`, `USER_URL=http://localhost:3003`|
 | `backend/user-service/.env.example` | `PORT=3003`, `SERVICE_API_KEY=tcss460-secret`, `SESSION_SECRET=studybuddy-dev-secret`, `GATEWAY_URL=http://localhost:3000`, `FRONTEND_URL=http://localhost:5173`, `GOOGLE_CLIENT_ID=` *(optional)*, `GOOGLE_CLIENT_SECRET=` *(optional)* |
+
 *(Graders do not need Google OAuth credentials to test the app: run npm run seed and sign in on /login with the seeded 
 demo account demo@studybuddy.edu / studybuddy123, or register a new email/password account. If user-service is stopped, 
 the Pomodoro timer at /timer still remains accessible.)*
+*All services include working localhost defaults, and groq-service automatically runs in AI_MODE=mock if no 
+GROQ_API_KEY is configured, so copying .env.example files is optional for local mock testing.*
 
 ### 3. Seed the Database & Start All Services
 ```bash

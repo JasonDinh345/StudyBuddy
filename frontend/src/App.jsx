@@ -653,7 +653,7 @@ export default function App() {
                             />
                         }
                     />
-                    <Route path="/login" element={<Login />} />
+                    <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </main>

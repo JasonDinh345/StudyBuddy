@@ -10,6 +10,7 @@ export default function GenerateForm({
             <h3>Generate Flashcards</h3>
             <form onSubmit={onSubmit}>
         <textarea
+            aria-label="Study notes or topic"
             value={notesInput}
             onChange={(e) => onNotesChange(e.target.value)}
             placeholder="Enter a topic or paste notes below. We'll create flashcards for you!"

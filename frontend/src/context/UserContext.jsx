@@ -26,6 +26,15 @@ export const UserProvider = ({ children }) => {
         }
 
         authUser();
+
+        // Re-verify session if browser restores page from Back/Forward cache (bfcache)
+        function handlePageShow(event) {
+            if (event.persisted) {
+                authUser();
+            }
+        }
+        window.addEventListener("pageshow", handlePageShow);
+        return () => window.removeEventListener("pageshow", handlePageShow);
     }, []);
 
     const register = async (data) => {

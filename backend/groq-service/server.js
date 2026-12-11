@@ -11,6 +11,12 @@ const SERVICE_API_KEY = process.env.SERVICE_API_KEY || "tcss460-secret";
 const DECKS_URL = process.env.DECKS_URL || "http://localhost:3002";
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+const HAS_GROQ_KEY =
+    Boolean(process.env.GROQ_API_KEY) &&
+    process.env.GROQ_API_KEY !== "your_groq_api_key_here";
+const AI_MODE = (
+    process.env.AI_MODE || (HAS_GROQ_KEY ? "live" : "mock")
+).toLowerCase();
 const MAX_STEPS = 5;
 const GROQ_TIMEOUT_MS = 15000;
 const SERVICE_TIMEOUT_MS = 8000;
@@ -28,7 +34,7 @@ app.get("/health", (req, res) => {
         status: "ok",
         service: "groq-service",
         port: Number(PORT),
-        mode: process.env.AI_MODE || "live"
+        mode: AI_MODE
     });
 });
 
@@ -137,10 +143,10 @@ const toolSchemas = [
 // Server-side tool handlers (each calls decks-service via HTTP, never db.json)
 const toolHandlers = {
     async getLowMasteryCards({
-        deckId,
-        threshold = LOW_MASTERY_THRESHOLD,
-        cookie
-    }) {
+                                 deckId,
+                                 threshold = LOW_MASTERY_THRESHOLD,
+                                 cookie
+                             }) {
         const numericThreshold =
             typeof threshold === "number" &&
             !Number.isNaN(threshold) &&
@@ -237,10 +243,10 @@ function extractAndValidateCards(rawText) {
     const candidateList = Array.isArray(parsed)
         ? parsed
         : Array.isArray(parsed?.cards)
-          ? parsed.cards
-          : Array.isArray(parsed?.flashcards)
-            ? parsed.flashcards
-            : null;
+            ? parsed.cards
+            : Array.isArray(parsed?.flashcards)
+                ? parsed.flashcards
+                : null;
 
     if (!candidateList) {
         return null;
@@ -307,7 +313,7 @@ async function runRemedialAgent(deckId, cookie) {
     const toolsUsed = [];
 
     // Mock mode calls both real decks-service tools via HTTP without calling Groq
-    if (process.env.AI_MODE === "mock") {
+    if (AI_MODE === "mock") {
         const deckDetails = await toolHandlers.getDeckDetails({
             deckId,
             cookie
@@ -350,7 +356,7 @@ async function runRemedialAgent(deckId, cookie) {
         };
     }
 
-    if (!process.env.GROQ_API_KEY) {
+    if (!HAS_GROQ_KEY) {
         throw createHttpError(
             503,
             "AI service is not configured (missing GROQ_API_KEY)."
@@ -466,12 +472,10 @@ async function runRemedialAgent(deckId, cookie) {
     }
     // ensure deck metadata is known even if the model skipped one tool
     if (!deckDetails) {
-        if (!deckDetails) {
-            deckDetails = await toolHandlers.getDeckDetails({
-                deckId,
-                cookie
-            });
-        }
+        deckDetails = await toolHandlers.getDeckDetails({
+            deckId,
+            cookie
+        });
         toolsUsed.push({ tool: "getDeckDetails", args: { deckId } });
     }
     if (!Array.isArray(lowMasteryCards)) {
@@ -500,16 +504,27 @@ async function runRemedialAgent(deckId, cookie) {
     // validate the models final text; if not valid JSON, run one strict json_object formatting pass
     let validCards = extractAndValidateCards(finalText);
     if (!validCards || validCards.length === 0) {
-        messages.push({
-            role: "user",
-            content:
-                'Return ONLY a valid JSON object matching { "cards": [ { "question": "...", "answer": "...", ' +
-                '"sourceCardId": "..." } ] } with 3 to 4 remedial flashcards grounded only in the weak cards returned above.'
-        });
+        const formatMessages = [
+            {
+                role: "system",
+                content:
+                    'Return ONLY a valid JSON object matching { "cards": [ { "question": "...", "answer": "...", ' +
+                    '"sourceCardId": "..." } ] } with 3 to 4 remedial flashcards grounded only in the provided weak cards.'
+            },
+            {
+                role: "user",
+                content: JSON.stringify({
+                    deckTitle: deckDetails.title,
+                    existingQuestions: deckDetails.cards.map((c) => c.question),
+                    weakCards: lowMasteryCards,
+                    draftAnswer: finalText
+                })
+            }
+        ];
 
         const formattedResp = await callGroqChat({
             model: GROQ_MODEL,
-            messages,
+            messages: formatMessages,
             temperature: 0.2,
             max_completion_tokens: 1500,
             response_format: { type: "json_object" }
@@ -555,7 +570,7 @@ app.post("/generate-flashcards", requireApiKey, async (req, res) => {
             error: `Notes must be ${MAX_NOTES_LENGTH} characters or fewer.`
         });
     }
-    if (process.env.AI_MODE === "mock") {
+    if (AI_MODE === "mock") {
         return res.status(200).json({
             cards: [
                 {
@@ -574,7 +589,7 @@ app.post("/generate-flashcards", requireApiKey, async (req, res) => {
             mock: true
         });
     }
-    if (!process.env.GROQ_API_KEY) {
+    if (!HAS_GROQ_KEY) {
         return res.status(503).json({
             error: "AI service is not configured (missing GROQ_API_KEY)."
         });
@@ -664,6 +679,12 @@ app.post("/low-mastery/:deckID", requireApiKey, async (req, res) => {
 
 app.use((req, res) => {
     res.status(404).json({ error: `No route for ${req.method} ${req.path}.` });
+});
+
+app.use((err, req, res, next) => {
+    res.status(err.status || 400).json({
+        error: "Request body is not valid JSON."
+    });
 });
 
 app.listen(PORT, () => {

@@ -5,7 +5,6 @@ import { mkdir } from "node:fs/promises";
 import { JSONFilePreset } from "lowdb/node";
 import {
     DEMO_USER_ID,
-    STARTER_USER,
     STARTER_DECKS,
     STARTER_FLASHCARDS
 } from "./seed.js";
@@ -18,7 +17,6 @@ async function getDb() {
     if (!dbInstance) {
         await mkdir(dataDir, { recursive: true });
         dbInstance = await JSONFilePreset(dbPath, {
-            users: [],
             decks: [],
             flashcards: [],
             initializedUsers: []
@@ -209,10 +207,10 @@ export async function updateCardMastery(
     return card;
 }
 export async function getLowMasteryCards({
-    userId,
-    deckId,
-    threshold = 0
-} = {}) {
+                                             userId,
+                                             deckId,
+                                             threshold = 0
+                                         } = {}) {
     const db = await getDb();
     return db.data.flashcards
         .filter((card) => {
