@@ -49,7 +49,7 @@ AI study tutor that looks up the exact cards you keep missing & builds targeted 
 
 | Service | Port | Single Responsibility | Data Owned | Services / APIs Called                                                       | Primary Owner |
 | :--- | :--- |:------------------------------------------------------------------------------------------------------------------------| :--- |:-----------------------------------------------------------------------------|:-------------------------------|
-| **React Frontend** (`frontend/`) | `5173` | 4 page React app (`Dashboard`, `Flashcards`, `Timer`, `Login`), keyboard shortcuts, drag to trash, AI trace panel       | UI preferences in `localStorage` (sidebar toggle, timer state, active card index) | API Gateway (`http://localhost:3000/api/*`) only                             | David Mwaura & Salima Hafurova |
+| **React Frontend** (`frontend/`) | `5173` | 4 page React app (`Dashboard`, `Flashcards`, `Timer`, `Login`), keyboard shortcuts, drag to trash, AI trace panel       | UI preferences in `localStorage` (sidebar toggle, timer state, active card index) | API Gateway (`http://localhost:3000/api/*`) only                             | David Mwaura, Salima Hafurova, & Jason Dinh |
 | **API Gateway** (`backend/api-gateway`) | `3000` | Single entry point for React; adds `x-api-key`, forwards `/api/*` requests, runs `/api/health`, serves public `/docs`   | None | `groq-service` (`3001`), `decks-service` (`3002`), `user-service` (`3003`)   | Jason Dinh & Salima Hafurova   |
 | **AI Agent Service** (`backend/groq-service`) | `3001` | Turns study notes into flashcards and runs the 2-tool remedial agent with guardrails and `AI_MODE=mock`                 | None | Groq Cloud API (`HTTPS`), `decks-service` (`HTTP + x-api-key`)               | Salima Hafurova & Jason Dinh   |
 | **Decks Service** (`backend/decks-service`) | `3002` | Full CRUD for decks and flashcards, per-card mastery updates (`-5` to `5`), low-mastery filtering, starter-deck restore | `backend/decks-service/data/db.json` (`decks`, `flashcards`) | `user-service` (`HTTP + x-api-key + cookie`, `GET /me` session verification) | Salima Hafurova & Jason Dinh               |
@@ -118,6 +118,7 @@ directly all cross-service data sharing goes through HTTP API's.
       "username": "DemoStudent",
       "email": "demo@studybuddy.edu",
       "password": "$2b$10$<bcrypt-hash>"
+      "googleId": null
     }
   ]
 }
